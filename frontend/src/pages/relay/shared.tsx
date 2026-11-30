@@ -162,7 +162,7 @@ export function Phone({ mood, left, title, right, children }: {
       {meta && meta.voice_ai === false && (
         <p className="h-nokey" role="note">
           API key not set: only basic commands work here.{' '}
-          {meta.live_url ? <>For all features, use the <a href={meta.live_url} target="_blank" rel="noreferrer">live link</a>.</>
+          {meta.live_url ? <>For all features, use the live link: <a href={meta.live_url} target="_blank" rel="noreferrer">{meta.live_url}</a></>
             : 'For all features, use the live link.'}
         </p>
       )}
