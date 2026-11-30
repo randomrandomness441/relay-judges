@@ -48,6 +48,9 @@ def _teacher(s, cur, teacher_id: str, body: dict) -> dict:
     blocked = rules.teacher_block(said, got["action"])
     if blocked:
         return {"action": "show", "say": blocked, "view": None, "context": context, "by": "rule"}
+    outside = rules.no_data("teacher", said) if got["action"] not in ("save_note", "message_parent") else None
+    if outside or got["action"] == "no_data":
+        return {"action": "show", "say": outside or rules.NO_DATA, "view": None, "context": context, "by": "rule" if outside else got["by"]}
     if got["action"] is None:
         fallback = rules.without_ai("teacher", said)
         if fallback in (None, "show_class") and classroom.names_a_child(said):
@@ -71,6 +74,9 @@ def _parent(s, cur, student_id: str, body: dict) -> dict:
         if rule[0] == "end":
             return {"action": "close", "say": BYE["parent"], "by": "rule"}
         return _line(rule[1], "rule")
+    outside = None if rules.tell_teacher(said) else rules.no_data("parent", said)
+    if outside:
+        return _line(outside, "rule")
     got = brain.decide("parent", said, f"Relay just said: {body['last'] or 'asked if the parent has a question'}")
     quiet = _quiet("parent", got)
     if quiet:
@@ -83,10 +89,15 @@ def _parent(s, cur, student_id: str, body: dict) -> dict:
     if rules.tell_teacher(said):
         intent = "tell_teacher"
     intent = intent or rules.without_ai("parent", said)
+    if intent == "no_data":
+        return _line(rules.NO_DATA + rules.ASK_SCHOOL, got["by"])
     if intent is None:
         return _line(rules.cannot_understand() if got["action"] is None else assistant.UNKNOWN, got["by"])
     if intent in ("math", "overall") and got["subject"] == "math":
         intent = "math"
+    # "How is my child doing in studies?" is about both subjects, even right after talking about one.
+    if intent in ("math", "science") and assistant.general_question(said):
+        intent = "overall"
     return {"action": "show", **assistant.reply(s, cur, student_id, said, body["history"], intent), "by": got["by"]}
 
 

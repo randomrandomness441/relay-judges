@@ -115,6 +115,25 @@ def tell_teacher(said: str) -> bool:
     return _has(said, *TELL_TEACHER)
 
 
+# ---- questions Relay holds no data for ----
+# Saved data covers two subjects: lessons, homework and progress. These topics are outside it, whatever the AI thinks.
+NO_DATA = "इसकी जानकारी मेरे पास नहीं है, इसलिए अंदाज़ा नहीं लगाऊँगा। मेरे पास सिर्फ़ गणित और विज्ञान की पढ़ाई, होमवर्क और प्रगति की जानकारी है।"
+ASK_SCHOOL = " यह आप क्लास टीचर से पूछ सकते हैं।"
+_OTHER_SUBJECT = (r"(?:हिंदी|अंग्रेज़ी|इंग्लिश|संस्कृत|कंप्यूटर|इतिहास|भूगोल|सामाजिक|ड्रॉइंग|hindi|english|sanskrit|computer|history|"
+                  r"geography|social)(?!\s*(?:में\s)?(?:बताइए|बताओ|बोलिए|बोलो|please|में बात))")
+_OUTSIDE = (r"नंबर", r"कितने अंक", r"\bmarks\b", r"\brank", r"रैंक", r"हाज़िरी", r"उपस्थिति", r"attendance", r"दोस्त", r"सहेली", r"friend",
+            r"क्या खाया", r"खाना खाया", r"\beat\b", r"\bate\b", r"lunch", r"व्यवहार", r"behaviou?r", r"झगड़")
+
+
+def no_data(role: str, said: str) -> str | None:
+    """The honest reply when the question is about something Relay does not hold."""
+    if role == "parent" and _has(said, _OTHER_SUBJECT, *_OUTSIDE):
+        return NO_DATA + ASK_SCHOOL
+    if role == "teacher" and asking(said) and _has(said, _OTHER_SUBJECT, r"हाज़िरी", r"उपस्थिति", r"attendance", r"व्यवहार", r"behaviou?r", r"दोस्त", r"friend"):
+        return NO_DATA
+    return None
+
+
 # ---- when the AI cannot be reached ----
 BUSY = "अभी समझने में थोड़ी दिक्कत हो रही है। एक बार फिर बोलिए। ज़रूरी बात हो तो स्कूल से सीधे बात कीजिए।"
 # Basic commands that work with no AI key. The first match wins.

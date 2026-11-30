@@ -297,3 +297,31 @@ def test_without_a_key_unknown_requests_point_to_the_live_link(client, keyless, 
     assert client.get("/api/meta").json()["live_url"] == "https://relay.example.com"
     monkeypatch.setenv("RELAY_LIVE_URL", "javascript:alert(1)")
     assert client.get("/api/meta").json()["live_url"] == ""
+
+
+# ---- questions Relay holds no data for
+@pytest.mark.parametrize("said", ["उसे हिंदी में कितने नंबर मिले", "अंग्रेज़ी में कैसी है", "क्या वो क्लास में दोस्त बनाती है",
+                                  "what did she eat in school today", "उसकी हाज़िरी कितनी है", "what is her rank"])
+def test_parent_questions_outside_the_data_are_admitted_even_if_the_ai_picks_a_report(client, ai, said):
+    ai.next = {"action": "math", "subject": "math"}  # the wrong choice the real AI made
+    res = parent(client, said)
+    assert "जानकारी मेरे पास नहीं है" in res["say"] and "गणित में लगातार" not in res["say"]
+
+
+def test_the_ai_can_say_it_has_no_data(client, ai):
+    ai.next = {"action": "no_data"}
+    for res in (parent(client, "स्कूल बस कितने बजे आती है"), teacher(client, "स्कूल बस कितने बजे आती है")):
+        assert "जानकारी मेरे पास नहीं है" in res["say"]
+
+
+def test_a_general_study_question_is_not_answered_with_one_subject(client, ai):
+    ai.next = {"action": "math", "subject": "math"}
+    assert parent(client, "how is my child doing in studies")["intent"] == "overall"
+    assert parent(client, "गणित की पढ़ाई कैसी है")["intent"] == "math"
+
+
+def test_with_no_recorded_work_relay_says_it_does_not_have_enough(client, ai, monkeypatch):
+    from relay.services import history
+    monkeypatch.setattr(history, "days", lambda *a, **k: [])
+    ai.next = {"action": "overall"}
+    assert "काफ़ी जानकारी जमा नहीं" in parent(client, "मेरी बेटी कैसी है")["say"]

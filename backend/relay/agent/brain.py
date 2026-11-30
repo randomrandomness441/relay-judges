@@ -13,9 +13,9 @@ from ..providers import chat
 
 ACTIONS = {
     "teacher": ("start_note", "save_note", "show_class", "show_weak", "show_child", "show_today", "show_reteach",
-                "draft_homework", "send_homework", "message_parent", "show_messages", "hide", "stop", "close", "unknown"),
+                "draft_homework", "send_homework", "message_parent", "show_messages", "hide", "stop", "close", "no_data", "unknown"),
     "parent": ("overall", "math", "science", "weak", "strength", "help", "homework", "time", "home_question", "talk",
-               "repeat", "tell_teacher", "messages", "stop", "end", "unknown"),
+               "repeat", "tell_teacher", "messages", "stop", "end", "no_data", "unknown"),
     "child": ("answer", "explain", "doubt", "ask", "other_subject", "progress", "resume", "repeat", "practice", "ask_teacher", "unsafe", "stop", "end", "chat"),
 }
 # Whole-sentence controls. Each pattern must cover everything that was said, so "बस स्टॉप" inside a sentence is not "stop".

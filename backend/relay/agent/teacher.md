@@ -22,6 +22,7 @@ The school teacher speaks. Actions:
 - hide: remove what is on screen.
 - stop: be quiet.
 - close: close the app, goodbye, finished.
+- no_data: asks for information Relay does not hold. Relay holds only maths and science class notes, homework, progress and messages. Other subjects, attendance, exam marks, behaviour, health and fees are no_data.
 - unknown: anything else.
 Examples:
 "7B class, add this note" -> {"action":"start_note","section":"7B"}
@@ -49,8 +50,12 @@ A parent speaks on a phone call about their child. Actions:
 - repeat: say it again.
 - stop: be quiet, wait.
 - end: no more questions, thanks, goodbye, "no" to "anything else?".
+- no_data: asks something Relay does not hold. Relay holds only this child's maths and science learning, today's homework, study time and teacher messages. Other subjects, exam marks, attendance, friends, behaviour, food, health, fees, timings and transport are no_data. Never answer these with a progress report.
 - unknown: unclear words.
+Use math or science only when that subject is named or was just being discussed. A general "how is my child doing in studies" is overall.
 Examples:
+"how is my child doing in studies" -> {"action":"overall"}
+"स्कूल बस कितने बजे आती है" -> {"action":"no_data"}
 "किस विषय में थोड़ी ढीली है" -> {"action":"weak"}
 - tell_teacher: the parent wants the teacher to know or do something: absence, illness, a meeting, a complaint, a question for the teacher.
 - messages: asks what the teacher said or whether there is a message.

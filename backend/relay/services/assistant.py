@@ -71,6 +71,26 @@ KINDS = (("absence", ("नहीं आएगी", "नहीं आएगा", 
          ("meeting", ("मिलना", "मीटिंग", "बात करनी", "meeting")))
 
 
+NOT_ENOUGH = "अभी {name} की {what} के बारे में काफ़ी जानकारी जमा नहीं हुई है। कुछ और पाठ होने के बाद बता पाऊँगा।"
+
+
+def general_question(said: str) -> bool:
+    """Asks about studies as a whole: no subject is named."""
+    words = answers._fold(said)
+    named = any(answers._fold(w) in words for keys in answers.SUBJECT_WORDS.values() for w in keys)
+    return not named and any(answers._fold(w) in words for w in ("पढ़ाई", "padhai", "studies", "study", "स्टडी"))
+
+
+def _not_enough(known: dict, intent: str) -> str | None:
+    """What to say when there is no recorded work to judge from, instead of a guess."""
+    keys = {"math": ("math",), "science": ("sci",), "overall": ("sci", "math"), "weak": ("sci", "math"),
+            "strength": ("sci", "math")}.get(intent)
+    if not keys or any(c["level"] != "none" for key in keys for c in known["journey"][key]):
+        return None
+    what = {"math": "गणित", "science": "विज्ञान"}.get(intent, "पढ़ाई")
+    return NOT_ENOUGH.format(name=answers.SPOKEN.get(known["name"], known["name"]), what=what)
+
+
 def reply(s: Session, cur: Curriculum, student_id: str, question: str, history: list[dict], intent: str) -> dict:
     """Answer what the agent decided the parent asked. Facts come from saved data; only open talk is written by the AI."""
     known = insight.collect(s, cur, student_id)
@@ -79,6 +99,9 @@ def reply(s: Session, cur: Curriculum, student_id: str, question: str, history: 
     intent = {"homework": "homework_done"}.get(intent, intent)
     result = answers.answer(intent, known, first_turn=False) if intent not in ("talk", "unknown", "tell_teacher", "messages") else None
     source = "facts"
+    short = _not_enough(known, intent)
+    if short:
+        result = {"chart": None, "pic": None, "follow_up": False, "beats": [insight._beat(short)]}
     if result is None and intent in ("tell_teacher", "messages"):
         if intent == "tell_teacher":
             kind = next((k for k, words in KINDS if any(w in question.lower() for w in words)), "question")
