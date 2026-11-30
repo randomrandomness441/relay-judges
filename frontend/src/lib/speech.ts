@@ -86,6 +86,7 @@ export function useRecognizer(lang: Lang, onDone: (text: string) => void, onEmpt
     } catch {
       rec.current = null // the browser is still closing the last one
       setListening(false)
+      window.setTimeout(() => empty.current?.(null), 0) // so the caller can try again
     }
   }, [lang, silenceMs, overSpeech])
 

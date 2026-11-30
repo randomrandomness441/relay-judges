@@ -113,6 +113,18 @@ def answer(state: dict, option: dict | None, said: str = "") -> dict:
     return _next(state)
 
 
+def skip(state: dict, said: str = "") -> dict:
+    """Words that could not be marked three times: explain the answer, mark it not yet learnt, move on."""
+    state = copy.deepcopy(state)
+    state["turn"] += 1
+    step = question(state)
+    if step["id"] != "check":
+        state["results"].setdefault(step["id"], {"tries": 3, "ok": False, "first": False})
+    state["feedback"] = _say("fix", step.get("answer") or [{"say": "कोई बात नहीं, आगे चलकर इसे समझेंगे।", "pic": step["pic"]}])
+    _log(state, "x", said, "Not clear three times: explain and move on.")
+    return _next(state)
+
+
 def _say(kind: str, frames: list[dict]) -> dict:
     return {"kind": kind, "frames": frames}
 

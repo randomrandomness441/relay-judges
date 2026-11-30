@@ -28,6 +28,11 @@ Examples:
 "सेवन ए के लिए लिखो, आज हमने रंध्र पढ़े" -> {"action":"save_note","section":"7A","content":"आज हमने रंध्र पढ़े"}
 "how did my class do this week" -> {"action":"show_class"}
 "गणित में कौन पीछे है" -> {"action":"show_weak","subject":"math"}
+- message_parent: the teacher wants to tell a child's parent something. Put the child in name and only the message itself in content.
+- show_messages: asks whether parents or children have sent messages or questions.
+- After a message is shown, "भेज दो" is send_homework.
+"रिया की मम्मी को बताइए कि कल कॉपी लानी है" -> {"action":"message_parent","name":"Riya","content":"कल कॉपी लानी है"}
+"any questions from parents?" -> {"action":"show_messages"}
 
 ## parent
 A parent speaks on a phone call about their child. Actions:
@@ -47,6 +52,10 @@ A parent speaks on a phone call about their child. Actions:
 - unknown: unclear words.
 Examples:
 "किस विषय में थोड़ी ढीली है" -> {"action":"weak"}
+- tell_teacher: the parent wants the teacher to know or do something: absence, illness, a meeting, a complaint, a question for the teacher.
+- messages: asks what the teacher said or whether there is a message.
+"कल रिया स्कूल नहीं आएगी" -> {"action":"tell_teacher"}
+"टीचर ने कुछ कहा है क्या" -> {"action":"messages"}
 
 ## child
 A child is in a lesson. Relay's current question and its numbered choices are given. Actions:
@@ -64,3 +73,10 @@ A child is in a lesson. Relay's current question and its numbered choices are gi
 Examples:
 "आज और नहीं पढ़ूँगी, रहने दो" -> {"action":"end"}
 "आज थोड़ा थक गया हूँ" -> {"action":"chat"}
+- practice: asks for practice, more questions or homework.
+- ask_teacher: wants the teacher to be told something or asked something.
+- unsafe: any sign the child may be hurt, touched, threatened, frightened of a person, very hopeless, or wants to disappear. Choose this over every other action.
+"सब से दूर चले जाने का दिल करता है" -> {"action":"unsafe"}
+"मुझे और सवाल दो" -> {"action":"practice"}
+"यह टीचर से पूछना है" -> {"action":"ask_teacher"}
+

@@ -5,7 +5,7 @@ import { useLive } from '../../lib/live'
 import { prepare, speak, stopSpeaking, useRecognizer } from '../../lib/speech'
 
 const REST_MS = 25_000
-const FATAL = ['not-allowed', 'service-not-allowed', 'audio-capture', 'unsupported', 'network']
+const FATAL = ['not-allowed', 'service-not-allowed', 'audio-capture', 'unsupported'] // a network blip is retried
 export type Mood = 'idle' | 'speaking' | 'listening' | 'no-mic'
 
 // Said while Relay is talking, these stop it. Other words are ignored, because the mic also hears Relay itself.
@@ -155,9 +155,17 @@ export function Round({ color, icon, label, onClick, disabled }: {
 export function Phone({ mood, left, title, right, children }: {
   mood: Mood; left?: ReactNode; title: ReactNode; right?: ReactNode; children: ReactNode
 }) {
+  const { meta } = useLive()
   return (
     <div className={`h ${mood}`} translate="no">
       <header><span>{left}</span><span className="h-who">{title}</span><span>{right}</span></header>
+      {meta && meta.voice_ai === false && (
+        <p className="h-nokey" role="note">
+          API key not set: only basic commands work here.{' '}
+          {meta.live_url ? <>For all features, use the <a href={meta.live_url} target="_blank" rel="noreferrer">live link</a>.</>
+            : 'For all features, use the live link in the README.'}
+        </p>
+      )}
       {children}
     </div>
   )

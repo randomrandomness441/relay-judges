@@ -6,6 +6,7 @@ import { DEMO } from '../../lib/demoFlag'
 import { useAction, useData } from '../../lib/live'
 import Picture, { type Spec } from './Picture'
 import { Closable, CloseButton, Halo, HomeButton, Phone, Round, useTalk } from './shared'
+import { ChildMenu } from './Menu'
 
 type Subject = 'sci' | 'math'
 
@@ -53,6 +54,7 @@ function Lesson({ id, first, saved: all, close }: { id: string; first: Subject; 
   const [view, setView] = useState<View | null>(null) // null until the lesson starts
   const [scene, setScene] = useState<{ frame: Frame; kind: string; asking: boolean } | null>(null)
   const path = `/lesson/${id}`
+  const asked = useRef(0) // a reply that arrives after leaving is ignored
 
   /** Speak each frame while its picture is up, then do what comes next. */
   const play = (frames: Frame[], kind: string, then: () => void) => {
@@ -95,10 +97,12 @@ function Lesson({ id, first, saved: all, close }: { id: string; first: Subject; 
   }
   /** Spoken words go to the teacher, who decides what they mean. */
   const hear = async (said: string) => {
-    if (!view || view.done || busy) return
+    if (!view || busy) return // a child may still speak after the lesson: something may be wrong
     talk.halt()
+    const mine = ++asked.current
     const got = await act<Turn>(`/agent/child/${id}`, { said, subject })
-    if (!got) return
+    if (mine !== asked.current) return
+    if (!got) return talk.say('आवाज़ ठीक से नहीं पहुँची। एक बार फिर बोलो।')
     if (got.action === 'close') return talk.say(got.say, close)
     if (got.action === 'stop') { // quiet, and waiting
       setScene((s) => s && { ...s, asking: true })
@@ -120,6 +124,15 @@ function Lesson({ id, first, saved: all, close }: { id: string; first: Subject; 
     setView(v)
     present(v, on)
   }
+  /** Practice chosen from the progress screen. */
+  const practise = async (concept: string) => {
+    talk.halt()
+    const next = await act<View>(`/board/child/${id}/practice`, { concept })
+    if (!next) return
+    setSubject('sci')
+    setView(next)
+    present(next, 'sci')
+  }
   /** The child raises a hand: stop talking and listen. */
   const raise = () => {
     setScene((s) => s && { ...s, asking: true })
@@ -137,10 +150,11 @@ function Lesson({ id, first, saved: all, close }: { id: string; first: Subject; 
     return () => window.clearTimeout(timer)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const v = view ?? saved
+  const drop = () => { asked.current += 1; talk.halt() }
 
   return (
     <div className="h-wrap">
-      <Phone mood={talk.mood} title={v.topic}>
+      <Phone mood={talk.mood} title={v.topic} right={<ChildMenu id={id} onOpen={drop} onPractice={practise} />}>
         <div className="h-dots" aria-label="Progress">{v.dots.map((d, i) => <i key={i} className={view ? d : ''} />)}</div>
         {!view ? (
           <div className="h-body">
@@ -178,11 +192,11 @@ function Lesson({ id, first, saved: all, close }: { id: string; first: Subject; 
           </div>
         )}
         <div className="h-bar">
-          {view && !view.done && <Round color="blue" icon={talk.mood === 'listening' ? 'stop' : 'mic'} label={talk.mood === 'listening' ? 'Done speaking' : 'Ask'}
+          {view && <Round color="blue" icon={talk.mood === 'listening' ? 'stop' : 'mic'} label={talk.mood === 'listening' ? 'Done speaking' : 'Ask'}
             onClick={() => talk.mood === 'listening' ? talk.finish() : raise()} />}
-          <HomeButton onClick={talk.halt} />
+          <HomeButton onClick={drop} />
           {view?.done && !scene && <Round color="blue" icon="again" label="Start again" onClick={() => begin('start')} />}
-          <CloseButton onClick={close} />
+          <CloseButton onClick={() => { drop(); close() }} />
         </div>
         {error && <p className="h-error" role="alert">{error}</p>}
       </Phone>

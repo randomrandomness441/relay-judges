@@ -10,6 +10,7 @@ from sqlmodel import Session
 
 from ..engines.curriculum import Curriculum
 from ..providers import chat
+from ..agent import repo
 from . import answers, insight
 
 FORBIDDEN = ("%", "प्रतिशत", "कमज़ोर", "कमजोर", "फेल", "गलत जवाब", "पिट", "रुपय", "पैसे भेज", "http", "FACTS")
@@ -64,7 +65,10 @@ def read_reply(raw: str | None, facts: str) -> str | None:
     return say
 
 
-UNKNOWN = "यह मुझे पक्का पता नहीं। आप पूछ सकते हैं: पढ़ाई कैसी है, कमज़ोर विषय, या घर पर कैसे साथ दें।"
+UNKNOWN = ("यह मुझे पक्का पता नहीं। आप पढ़ाई, विषय या घर पर साथ देने के बारे में पूछ सकते हैं, "
+           "या कहिए “टीचर को बताइए” और अपनी बात बोलिए।")
+KINDS = (("absence", ("नहीं आएगी", "नहीं आएगा", "नहीं आ पाएगी", "नहीं आ पाएगा", "छुट्टी", "बीमार", "बुखार", "absent")),
+         ("meeting", ("मिलना", "मीटिंग", "बात करनी", "meeting")))
 
 
 def reply(s: Session, cur: Curriculum, student_id: str, question: str, history: list[dict], intent: str) -> dict:
@@ -73,8 +77,20 @@ def reply(s: Session, cur: Curriculum, student_id: str, question: str, history: 
     name, alias = known["name"], _alias(known)
     known["said"] = question
     intent = {"homework": "homework_done"}.get(intent, intent)
-    result = answers.answer(intent, known, first_turn=False) if intent not in ("talk", "unknown") else None
+    result = answers.answer(intent, known, first_turn=False) if intent not in ("talk", "unknown", "tell_teacher", "messages") else None
     source = "facts"
+    if result is None and intent in ("tell_teacher", "messages"):
+        if intent == "tell_teacher":
+            kind = next((k for k, words in KINDS if any(w in question.lower() for w in words)), "question")
+            repo.send(s, student_id, "parent", "teacher", kind, question)
+            text = f"आपकी बात टीचर के लिए सेव कर दी है: “{question}”।"
+        else:
+            rows = repo.inbox(s, "parent", [student_id])
+            show = [m for m in rows if not m.heard][:2] or rows[:1]
+            repo.heard(s, show)
+            text = " ".join(f"टीचर का संदेश: {m.text}" for m in show) or "अभी टीचर का कोई नया संदेश नहीं है।"
+        source = "facts"
+        result = {"chart": None, "pic": None, "follow_up": False, "beats": [insight._beat(text)]}
     if result is None:
         text = None
         if intent == "talk":

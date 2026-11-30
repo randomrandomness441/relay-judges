@@ -29,8 +29,9 @@ NAMES_HI = dict(pair.split(":") for pair in (
 ALSO = {"Riya": ("ria", "रीया", "रिआ"), "Aman": ("अमान",)}
 SUBJECT_HI = {"sci": "विज्ञान", "math": "गणित"}
 
-def _save_note(s: Session, cur: Curriculum, teacher_id: str, section: str, said: str) -> tuple[str, dict]:
-    """Save today's lesson note and say exactly what was saved."""
+def _save_note(s: Session, cur: Curriculum, teacher_id: str, section: str, said: str, free: bool = False) -> tuple[str, dict]:
+    """Save today's lesson note and say exactly what was saved. With `free`, a note that matches no textbook
+    section is kept in the teacher's own words."""
     unclear = (f"मैंने सुना: “{said}”। कौन सा पाठ था, यह समझ नहीं आया, इसलिए अभी कुछ सेव नहीं हुआ। पाठ का नाम या पेज नंबर बोलिए।",
                {"type": "record", "heard": said})
     a = common.assignment(s, teacher_id, section)
@@ -40,7 +41,7 @@ def _save_note(s: Session, cur: Curriculum, teacher_id: str, section: str, said:
         # Homework already went out for today's note, so add to the note and leave the homework as it is.
         parsed = llm.parse_log(cur, said, a.subject_id, section, notes.profile(s, teacher_id))
         if parsed["intent"] == "question_or_other" or not parsed["sections_covered"]:
-            return unclear
+            return _keep_words(s, a, log, section, said) if free and len(said.split()) >= 4 else unclear
         order = cur.leaf_sections(a.subject_id)
         log.sections_covered = sorted(set(log.sections_covered) | set(parsed["sections_covered"]), key=order.index)
         log.raw_transcript, log.status = f"{log.raw_transcript} {said}".strip(), "confirmed"
@@ -49,19 +50,35 @@ def _save_note(s: Session, cur: Curriculum, teacher_id: str, section: str, said:
     else:
         parsed = notes.parse_log(s, cur, teacher_id, section, said)
         if not parsed["understood"]:
-            return unclear
+            if not free or len(said.split()) < 4:
+                return unclear
+            return _keep_words(s, a, log, section, said)
         notes.confirm_log(s, cur, parsed["log_id"], None, None)
         log, _ = notes.get_log(s, parsed["log_id"])
     lessons = [f"{v['number']} {v['short']}" for v in (common.section_view(cur, x) for x in log.sections_covered)]
     what = "आज कक्षा नहीं हुई" if not lessons else ", ".join(lessons)
-    notice = f"{section} के घरों पर आज के होमवर्क की सूचना भेज दी गई।" if lessons else None
+    notice = f"{section} के माता-पिता के लिए आज के होमवर्क का संदेश सेव हो गया।" if lessons else None
+    if notice:
+        told = {m.student_id for m in repo.inbox(s, "parent", [c.id for c in common.roster(s, section)]) if m.kind == "homework"}
+        for c in common.roster(s, section):
+            if c.id not in told:
+                repo.send(s, c.id, "teacher", "parent", "homework", f"आज कक्षा में पढ़ाया: {what}। होमवर्क तैयार है।")
     return (f"सेव हो गया। {section} का आज का नोट: {what}।" + (f" {notice}" if notice else ""),
             {"type": "saved", "heard": said, "lessons": lessons, "pages": log.pages, "notice": notice})
 
 
-HINT = "आप पूछ सकते हैं: कक्षा कैसी चल रही है, कौन से बच्चे कमज़ोर हैं, किसी बच्चे का नाम, या आज का नोट जोड़िए।"
+def _keep_words(s: Session, a, log, section: str, said: str) -> tuple[str, dict]:
+    log = log or M.TeachingLog(assignment_id=a.id, date=TODAY.isoformat())
+    log.raw_transcript, log.status = f"{log.raw_transcript} {said}".strip(), "confirmed"
+    s.add(log)
+    return (f"सेव हो गया। {section} का आज का नोट आपके शब्दों में रखा है, किताब के किसी पाठ से नहीं जुड़ा।",
+            {"type": "saved", "heard": said, "lessons": ["आपका नोट (किताब के पाठ से नहीं जुड़ा)"], "pages": None, "notice": None})
+
+
 INTENTS = {"show_class": "class", "show_weak": "weak", "show_child": "child", "show_today": "today", "show_reteach": "reteach",
-           "draft_homework": "homework", "send_homework": "send", "hide": "hide"}
+           "draft_homework": "homework", "send_homework": "send", "hide": "hide", "message_parent": "message",
+           "show_messages": "messages"}
+CAN = "मैं आज का नोट सेव कर सकता हूँ, कक्षा या किसी बच्चे की प्रगति दिखा सकता हूँ, अभ्यास भेज सकता हूँ, और माता-पिता को संदेश छोड़ सकता हूँ।"
 
 
 def _section(said: str) -> str | None:
@@ -81,6 +98,12 @@ def _child(said: str, roster: list[M.Student]) -> M.Student | None:
         if any(re.search(rf"(?<![a-zऀ-ॿ]){re.escape(_fold(x))}(?![a-zऀ-ॿ])", low) for x in spellings):
             return child
     return None
+
+
+def names_a_child(said: str) -> bool:
+    low = _fold(said)
+    spellings = [x for pair in NAMES_HI.items() for x in (*pair, *ALSO.get(pair[0], ()))]
+    return any(re.search(rf"(?<![a-zऀ-ॿ]){re.escape(_fold(x))}(?![a-zऀ-ॿ])", low) for x in spellings)
 
 
 def _hi(name: str) -> str:
@@ -106,6 +129,7 @@ def _draft(s: Session, ids: list[str], subject: str) -> list[dict]:
         idea = min(history.ideas(s, child, subject), key=lambda i: i["level"], default=None) if child else None
         if idea:
             group = groups.setdefault(idea["text"], {"idea": idea["text"], "q": idea["q"], "a": idea["a"], "ids": [], "names": [],
+                                                     "concept": idea.get("id"),
                                                      "second": f"घर के किसी बड़े को अपने शब्दों में समझाओ: {idea['text']}"})
             group["ids"].append(student_id)
             group["names"].append(child.name)
@@ -119,7 +143,7 @@ def _send(s: Session, subject: str, groups: list[dict]) -> int:
             row = s.exec(select(M.LessonRun).where(M.LessonRun.student_id == student_id, M.LessonRun.date == TODAY.isoformat(),
                                                    M.LessonRun.subject == f"hw:{subject}")).first() or \
                 M.LessonRun(student_id=student_id, date=TODAY.isoformat(), subject=f"hw:{subject}")
-            row.state = {"v": 0, "idea": group["idea"], "q": group["q"], "a": group["a"]}
+            row.state = {"v": 0, "idea": group["idea"], "q": group["q"], "a": group["a"], "concept": group.get("concept")}
             s.add(row)
     return sum(len(g["ids"]) for g in groups)
 
@@ -132,22 +156,29 @@ def act(s: Session, cur: Curriculum, teacher_id: str, said: str, got: dict, cont
     own = "math" if teacher.subject_id == "maths" else "sci"
     named = got["subject"] if got["subject"] in SUBJECT_HI else None
     subject = named or context.get("subject") or own
-    section = got["section"].upper() if got["section"].upper() in ("7A", "7B") else _section(said) or context.get("section") or "7B"
+    # A class named out loud always wins over the AI's reading of it.
+    heard = got["section"].upper() if got["section"].upper() in ("7A", "7B") else None
+    section = _section(said) or heard or context.get("section") or "7B"
     roster = common.roster(s, section)
     action, last = got["action"], context.get("view")
     child = next((c for c in roster if c.id == context.get("child")), None) if context.get("pick") else \
         _child(f"{got['name']} {said}", roster)
     if action == "show_child" and child is None:
+        if got["name"]:  # a name that is not in this class: never answer about someone else
+            return {"say": f"इस नाम का बच्चा {section} में नहीं मिला। पूरा नाम या सेक्शन बताइए।", "view": None,
+                    "context": {**context, "child": None}}
         child = next((c for c in roster if c.id == context.get("child")), None)
     # A note is saved as soon as it names a lesson, however the request was worded.
     if action in ("start_note", "save_note"):
-        say, view = _save_note(s, cur, teacher_id, section, got["content"] or said)
+        say, view = _save_note(s, cur, teacher_id, section, got["content"] or said, free=action == "save_note")
         if view["type"] == "record" and action == "start_note":
             say, view = f"बोलिए, {section} में आज क्या पढ़ाया?", {"type": "record"}
         kept = {"subject": own, "section": section, "view": view["type"], "child": None, "ids": []}
         return {"say": say, "view": {**view, "section": section}, "context": kept}
     intent = "child" if context.get("pick") and child else INTENTS.get(action)
-    if intent == "send" and last != "homework":
+    if intent == "send" and last == "message":
+        intent = "deliver"
+    elif intent == "send" and last != "homework":
         intent = "homework"
     memory = {"subject": subject, "section": section, "view": intent, "child": context.get("child"),
               "ids": context.get("ids") or []}
@@ -156,6 +187,37 @@ def act(s: Session, cur: Curriculum, teacher_id: str, said: str, got: dict, cont
         return {"say": say, "view": view and {**view, "section": section}, "context": memory}
 
     word = SUBJECT_HI[subject]
+    if intent == "message":
+        text = (got["content"] or "").strip()
+        if child is None:
+            memory["view"] = None
+            return reply("किस बच्चे के माता-पिता के लिए संदेश है? बच्चे का नाम और संदेश एक साथ बोलिए।")
+        if not text:
+            memory.update(view=None, child=child.id)
+            return reply(f"{_hi(child.name)} के माता-पिता से क्या कहना है? नाम के साथ पूरा संदेश बोलिए।")
+        memory.update(child=child.id, draft=text)
+        return reply(f"{_hi(child.name)} के माता-पिता के लिए संदेश: “{text}”। सेव करने के लिए “भेज दो” बोलिए।",
+                     {"type": "message", "name": child.name, "text": text, "sent": False})
+    if intent == "deliver":
+        target = next((c for c in roster if c.id == context.get("child")), None)
+        if target is None or not context.get("draft"):
+            return reply("पहले संदेश बोलिए।")
+        repo.send(s, target.id, "teacher", "parent", "note", context["draft"])
+        memory.update(view="sent_message", draft=None)
+        return reply(f"सेव हो गया। {_hi(target.name)} के माता-पिता अगली कॉल पर सुन सकेंगे।",
+                     {"type": "message", "name": target.name, "text": context["draft"], "sent": True})
+    if intent == "messages":
+        rows = repo.inbox(s, "teacher", [c.id for c in roster])
+        names = {c.id: c.name for c in roster}
+        items = [{"name": names[m.student_id], "from": m.sender, "text": m.text, "new": not m.heard} for m in rows[:8]]
+        new = [m for m in rows if not m.heard]
+        repo.heard(s, new)
+        if not rows:
+            return reply(f"{section} से अभी कोई संदेश नहीं है।")
+        first = items[0]
+        who = "माता-पिता" if first["from"] == "parent" else "बच्चे"
+        return reply(f"{len(new)} नए संदेश हैं। ताज़ा संदेश {_hi(first['name'])} के {who} का: “{first['text']}”।",
+                     {"type": "messages", "items": items})
     if intent == "hide":
         memory["view"] = None
         return reply("ठीक है।")
@@ -210,7 +272,7 @@ def act(s: Session, cur: Curriculum, teacher_id: str, said: str, got: dict, cont
         summary = lesson.class_summary(s, cur, section, subject)
         if not any(c["id"] != "riya" for c in summary["children"]):
             summary = lesson.sample_class(s, cur, section, subject)  # classmates' answers are sample data
-        line = f"आज {section} में {summary['total']} में से {summary['finished']} बच्चों ने {word} का पाठ पूरा किया।"
+        line = f"नमूना डेटा के अनुसार आज {section} में {summary['total']} में से {summary['finished']} बच्चों ने {word} का पाठ पूरा किया।"
         if summary["ideas"]:
             line += f" सबसे ज़्यादा बच्चे यहाँ अटके: {summary['ideas'][0]['idea']}।"
         return reply(line, {"type": "today", "subject": word, "data": summary})
@@ -225,7 +287,7 @@ def act(s: Session, cur: Curriculum, teacher_id: str, said: str, got: dict, cont
         return reply(extra.strip() + " " * bool(extra) + f"{section}, {word}, पिछला हफ्ता: होमवर्क {data['completion']} प्रतिशत पूरा, औसत समझ {data['average']} प्रतिशत। "
                      f"{data['counts']['help']} बच्चों को मदद चाहिए।", {"type": "class", "subject": word, "data": data})
     memory["view"] = last
-    return reply(f"मैंने सुना: “{said}”, पर यह मुझे पता नहीं। {HINT}")
+    return reply(f"मैंने सुना: “{said}”। यह काम मैं अभी नहीं कर सकता। {CAN}")
 
 
 def hello(s: Session, teacher_id: str) -> dict:

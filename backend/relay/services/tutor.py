@@ -92,7 +92,7 @@ SAID = (
 
 def saved_reply(said: str, name: str) -> tuple[str, str] | None:
     """(kind, reply) for common side talk, or None."""
-    low = said.replace("़", "")
+    low = re.sub(r"(?:फूंक|फूँक|सीटी|छलांग|के)\s+मार\S*", " ", said.replace("़", ""))  # ordinary talk, not violence
     for kind, words, line in SAID:
         # A word must start where a word starts: "हमारा" (our) is not "मारा" (hit).
         if any(re.search(r"(?<![\u0900-\u097F])" + re.escape(w.replace("़", "")), low) for w in words):

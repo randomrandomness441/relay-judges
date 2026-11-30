@@ -6,6 +6,7 @@ import { post } from '../../lib/api'
 import { DEMO } from '../../lib/demoFlag'
 import { useData } from '../../lib/live'
 import { Closable, CloseButton, Halo, HomeButton, Phone, Round, useTalk } from './shared'
+import { TeacherMenu } from './Menu'
 import { Answer, type View } from './Week'
 
 interface Reply { action: 'show' | 'stop' | 'close'; say: string; view: View | null; context: Record<string, unknown> }
@@ -35,7 +36,10 @@ function Assistant({ id, close }: { id: string; close: () => void }) {
       context: { ...context.current, pick: false, ...extra } }).catch(() => null)
     if (mine !== asked.current) return
     setThinking('')
-    if (!got) return setProblem('जवाब नहीं आ पाया। दोबारा पूछिए।')
+    if (!got) {
+      setProblem('जवाब नहीं आ पाया। दोबारा पूछिए।')
+      return talk.say('जवाब नहीं आ पाया। दोबारा पूछिए।')
+    }
     if (got.action === 'close') return talk.say(got.say, close)
     if (got.action === 'stop') return talk.listen() // quiet, what is on screen stays
     context.current = got.context
@@ -44,11 +48,13 @@ function Assistant({ id, close }: { id: string; close: () => void }) {
     talk.say(got.say)
   }
   const talk = useTalk((said) => { ask(said) }, 2200) // a teacher pauses inside a long sentence
+  /** Leaving: a reply still on its way is ignored. */
+  const drop = () => { asked.current += 1; setThinking(''); talk.halt() }
   if (!data) return <Loading error={error} />
   const view = reply?.view ?? null
 
   return (
-    <Phone mood={talk.mood} title={data.name}>
+    <Phone mood={talk.mood} title={data.name} right={<TeacherMenu teacher={id} onOpen={drop} />}>
           {/* A new key opens each view at its top. */}
           <div className="h-body" key={reply ? reply.say : 'home'}>
             {view ? <Answer view={view} onChild={(child) => ask('बच्चे की रिपोर्ट', { child, pick: true })} onAsk={ask} /> : (
@@ -72,8 +78,8 @@ function Assistant({ id, close }: { id: string; close: () => void }) {
           <div className="h-bar">
             <Round color="blue" icon={talk.mood === 'listening' ? 'stop' : 'mic'} label={talk.mood === 'listening' ? 'Done speaking' : 'Ask'}
               onClick={() => talk.mood === 'listening' ? talk.finish() : talk.listen()} />
-            <HomeButton onClick={talk.halt} />
-            <CloseButton onClick={() => { talk.halt(); close() }} />
+            <HomeButton onClick={drop} />
+            <CloseButton onClick={() => { drop(); close() }} />
           </div>
     </Phone>
   )

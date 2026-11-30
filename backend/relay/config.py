@@ -15,6 +15,12 @@ DATA_DIR = _path("RELAY_DATA_DIR", _REPO / "data")
 DOCS_DIR = _path("RELAY_DOCS_DIR", _REPO / "docs")
 
 
+def live_url() -> str:
+    """Where the full version runs, shown to people who start the app without a key."""
+    url = env("RELAY_LIVE_URL")
+    return url if url.startswith(("https://", "http://")) else ""
+
+
 def env(name: str) -> str:
     """An env var, treating blanks and the .env.example placeholders as unset."""
     value = (os.environ.get(name) or "").strip()

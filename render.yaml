@@ -1,0 +1,13 @@
+# Render (render.com) reads this file: New > Blueprint > pick this repository.
+# The key is typed into Render's dashboard. It is never stored in the code.
+services:
+  - type: web
+    name: relay
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: SARVAM_API_KEY
+        sync: false

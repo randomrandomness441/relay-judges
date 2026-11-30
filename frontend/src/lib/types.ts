@@ -2,6 +2,8 @@ export interface Sync { version: number; clock: string; scenario: string; scene:
 export interface Meta {
   ai_mode: boolean
   tts: 'browser' | 'sarvam'
+  voice_ai: boolean // false when no Sarvam key is set
+  live_url: string // the full version, if one is running
   school: string
   teachers: { id: string; name: string; honorific: string; subject_id: string }[]
   students: { id: string; name: string; section: string; guardian_id: string; guardian: string }[]

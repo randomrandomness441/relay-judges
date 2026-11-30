@@ -6,13 +6,13 @@ import re
 from sqlmodel import Session, select
 
 from .. import models as M
-from ..agent import repo
+from ..agent import repo, rules
 from ..engines import lesson as engine
 from ..engines.curriculum import Curriculum
 from ..errors import conflict, missing
 from ..providers import chat
 from ..world import TODAY
-from . import common, history, report_app, student, tutor
+from . import common, history, practice, report_app, student, tutor
 
 TEACHERS = {"sci": "sharma", "math": "verma"}
 
@@ -61,6 +61,9 @@ def _spoken(base: dict, child: M.Student, state: dict) -> dict:
     if not talk:
         return base
     name = _called(child)
+    if base["slide"] and talk.get("practice"):
+        base["slide"] = practice.slide(talk["practice"], talk["greeting"], engine.question(state)["pic"])
+        return base
     if base["slide"] and talk.get("revise"):
         item = talk["revise"]
         pic = engine.question(state)["pic"]
@@ -99,7 +102,8 @@ def view(s: Session, cur: Curriculum, student_id: str, subject: str) -> dict:
     row = _row(s, student_id, subject)
     shown = _show(child, subject, row.state if row else None)
     state = row.state if row else None
-    if state and state.get("talk") and not state["talk"].get("revise") and state["results"] and shown["slide"]:
+    if state and state.get("talk") and not (state["talk"].get("revise") or state["talk"].get("practice")) \
+            and state["results"] and shown["slide"]:
         # Coming back: say where we were before asking again.
         line = f"{_called(child)}, अच्छा हुआ तुम लौट आए। हम “{engine.question(state)['idea']}” पर थे। वहीं से आगे चलते हैं।"
         if child.gender.lower().startswith("f"):
@@ -121,7 +125,10 @@ def start(s: Session, cur: Curriculum, student_id: str, subject: str, greet: boo
                                   {k: engine.content(k)["topic"] for k in TEACHERS}, second)
         if sent:  # practice the teacher prepared is asked first
             greeting.append("तुम्हारी टीचर ने तुम्हारे लिए एक सवाल भेजा है। पहले वही करते हैं।")
-        state["talk"] = {"revise": tutor.from_teacher(sent.state) if sent else None, "greeting": greeting}
+        ladder = practice.begin(s, child, sent.state["concept"]) if sent and sent.state.get("concept") else None
+        state["talk"] = {"revise": tutor.from_teacher(sent.state) if sent and not ladder else None, "practice": ladder,
+                         "greeting": greeting}
+    repo.restart(s, student_id, subject)
     row.state = state  # assigned once, complete: a query in between would otherwise save it half built
     s.add(row)
     return _show(child, subject, row.state)
@@ -139,9 +146,9 @@ def recall(s: Session, cur: Curriculum, student_id: str, subject: str) -> dict:
 
 
 def answer(s: Session, cur: Curriculum, student_id: str, subject: str, said: str | None, option: int | None,
-           meant: str = "", choice: int = 0) -> dict:
+           meant: str = "") -> dict:
     """`meant` is the agent's reading of the words ("answer", "explain", "question", "ask", "switch", "progress",
-    "resume", "chat"); `choice` the numbered answer it heard. Without them only the saved key words count."""
+    "resume", "practice", "teacher", "chat"). It never decides whether an answer is right."""
     child = _check(s, student_id, subject)
     row = _row(s, student_id, subject)
     if row is None or row.state["done"]:
@@ -153,9 +160,9 @@ def answer(s: Session, cur: Curriculum, student_id: str, subject: str, said: str
         if aside is not None:
             return aside
         talk = row.state["talk"]
+    if talk and talk.get("practice"):
+        return _practise(s, child, subject, row, said, option)
     if talk and talk.get("revise"):
-        if option is None and choice:
-            option = choice - 1
         return _revise(s, child, subject, row, said, option)
     step = engine.question(row.state)
     options = step["opts"]
@@ -167,14 +174,20 @@ def answer(s: Session, cur: Curriculum, student_id: str, subject: str, said: str
         words = said.strip()
         heard = tutor.hide(words, (child.name.split()[0], _called(child)))
         aside = talk is not None and tutor.saved_reply(words, "")
-        picked = options[choice - 1] if 0 < choice <= len(options) else None
-        found = picked or engine.match(options, said) or (None if aside or meant else _meant(step["say"], options, heard))
+        found = engine.match(options, said) if rules.plain_answer(said, options) else None
+        if found is None and not aside and meant in ("", "answer") and not rules.asking(said):
+            found = _meant(step["say"], options, heard)  # a strict second reading: unsure marks nothing
         saved = tutor.saved_reply(words, _called(child)) if talk is not None else None
         if saved and saved[0] == "unsafe":
             found = None  # never mark a child's distress as an answer
             repo.note(s, student_id, subject, "safety", step["id"], words)
-        row.state = engine.answer(row.state, found, words)
-        if saved and found is None:
+        stuck = talk.get("unclear", 0) + 1 if talk is not None and found is None and not saved else 0
+        row.state = engine.skip(row.state, words) if stuck >= 3 else engine.answer(row.state, found, words)
+        if talk is not None:
+            row.state = {**row.state, "talk": {**row.state["talk"], "unclear": stuck % 3}}
+        if stuck >= 3:
+            pass  # explained and moved on, so a question never repeats for ever
+        elif saved and found is None:
             row.state["feedback"] = {"kind": "hint", "chat": True, "frames": [{"say": saved[1], "pic": step["pic"]}]}
         elif found is None and talk is not None:
             right = [k for o in options if o["ok"] for k in (o["label"], *o["keys"]) if len(k) > 2]
@@ -204,6 +217,9 @@ def _doubt(s: Session, cur: Curriculum, child: M.Student, subject: str, row: M.L
     talk, name = row.state["talk"], _called(child)
     step = engine.question(row.state)
     revise = talk.get("revise")
+    if talk.get("practice"):
+        item = practice.ladder.item(talk["practice"])
+        revise = {"right": item["right"], "story": item["story"]}
     saved = tutor.saved_reply(words, name)
     if saved and saved[0] in ("unsafe", "sick", "answer"):
         return None  # fixed safe replies come first
@@ -217,6 +233,17 @@ def _doubt(s: Session, cur: Curriculum, child: M.Student, subject: str, row: M.L
         hold, now = False, None
         lines = [f"बढ़िया {name}। चलो, वहीं से आगे चलते हैं।"]
         why = "No more doubts: back to the same question."
+    elif meant == "practice":
+        ladder = practice.begin(s, child) if subject == "sci" else None
+        talk = {**talk, "practice": ladder or talk.get("practice")}
+        hold, now = False, None
+        lines = ([f"ज़रूर {name}, थोड़ा अभ्यास करते हैं।"] if ladder else
+                 [f"{name}, अभी अलग अभ्यास सिर्फ़ विज्ञान में है। चलो, आज का सवाल करते हैं।"])
+        why = "Asked for practice: start the level ladder."
+    elif meant == "teacher":
+        repo.send(s, child.id, "child", "teacher", "question", words)
+        lines = [f"ठीक है {name}, तुम्हारी बात टीचर के लिए सेव कर दी है। कुछ और पूछना हो तो पूछो, नहीं तो “चलो” बोलो।"]
+        why = "Wants the teacher: save the message."
     elif meant == "ask":
         lines = [f"हाँ {name}, ज़रूर पूछो। मैं सुन रहा हूँ।"]
         why = "Wants to ask: listen."
@@ -240,7 +267,7 @@ def _doubt(s: Session, cur: Curriculum, child: M.Student, subject: str, row: M.L
                  f"“{card['topic']}” हम साथ में पक्का करेंगे। कोई और सवाल हो तो पूछो, नहीं तो “चलो” बोलो।"]
         why = "Asked how they are doing: encourage from saved progress."
     else:  # explain, question, or more talk while we are listening
-        example = None if revise else step.get("example")
+        example = revise.get("story") if revise else step.get("example")
         line = None
         # "Explain this" about the question on screen gets the written example the first time; other questions go to the model.
         if meant != "explain" or not example or talk.get("explained") == step["id"]:
@@ -248,7 +275,9 @@ def _doubt(s: Session, cur: Curriculum, child: M.Student, subject: str, row: M.L
             line = tutor.explain(words, engine.content(subject)["topic"],
                                  s.get(M.ClassSection, child.section_id).grade, girl, (child.name.split()[0], name), right)
         used = line is None and bool(example)
-        line = line or example or "इसे धीरे-धीरे सोचते हैं। स्कूल में टीचर से भी साथ में पूछेंगे।"
+        if line is None and not example:  # nothing reliable to say: the teacher gets the question
+            repo.send(s, child.id, "child", "teacher", "question", words)
+        line = line or example or "यह मुझे पक्का नहीं पता। तुम्हारा सवाल टीचर के लिए सेव कर दिया है।"
         lines = [f"अच्छा सवाल {name}।" if meant == "question" else f"कोई बात नहीं {name}, आसान तरीके से समझते हैं।", line, MORE_DOUBT]
         if used:
             talk = {**talk, "explained": step["id"]}
@@ -266,6 +295,25 @@ def _doubt(s: Session, cur: Curriculum, child: M.Student, subject: str, row: M.L
         shown["slide"] = {**shown["slide"], "intro": []}
     pic = step["pic"]
     return {**shown, "hold": hold, "feedback": {"kind": "hint", "chat": True, "frames": [{"say": x, "pic": pic} for x in lines]}}
+
+
+def _practise(s: Session, child: M.Student, subject: str, row: M.LessonRun, said: str | None, option: int | None) -> dict:
+    """One answer on the level ladder. When it is finished the lesson carries on."""
+    ladder = row.state["talk"]["practice"]
+    options = practice.slide(ladder, [], {})["options"]
+    picked = options[option] if option is not None and 0 <= option < len(options) else None
+    words = picked or (said or "").strip()
+    if not words:
+        raise conflict("Say or choose an answer.")
+    new, lines, kind = practice.turn(s, child, ladder, words, picked, _called(child))
+    pic = engine.question(row.state)["pic"]
+    talk = {**row.state["talk"], "practice": None if new["done"] else new, "greeting": [], "said": "", "moved": False, "waiting": None}
+    row.state = {**row.state, "turn": row.state["turn"] + 1, "talk": talk,
+                 "trail": [*row.state["trail"], {"kind": "ok" if kind == "good" else "x", "idea": f"अभ्यास स्तर {ladder['level']}",
+                                                 "said": words, "why": "Level practice: the ladder picks the next question."}]}
+    s.add(row)
+    shown = _show(child, subject, row.state)
+    return {**shown, "feedback": {"kind": kind, "frames": [{"say": x, "pic": pic} for x in lines]}}
 
 
 def _revise(s: Session, child: M.Student, subject: str, row: M.LessonRun, said: str | None, option: int | None) -> dict:
@@ -290,10 +338,11 @@ def _meant(question: str, options: list[dict], said: str) -> dict | None:
         return None
     choices = "\n".join(f"{n}. {o['label']}" for n, o in enumerate(options, 1))
     rules = ("A child answers a lesson question aloud in Hindi. Reply with only the number of the choice the child clearly "
-             "means. Reply 0 if the words are off the topic, unclear, or could mean more than one choice. Never guess.")
+             "means. Reply 0 if the words are off the topic, unclear, or could mean more than one choice. A different thing, such as "
+             "another gas, number or part, is never the same as a choice. Never guess.")
     raw = chat.reply([{"role": "system", "content": rules},
                       {"role": "user", "content": f"Question: {question}\n{choices}\nChild said: {said[:300]}"}], max_tokens=5,
-                     model=chat.BETTER)
+                     model=chat.BETTER, temperature=0)
     found = re.match(r"\s*(\d)", raw or "")
     number = int(found.group(1)) if found else 0
     return options[number - 1] if 1 <= number <= len(options) else None

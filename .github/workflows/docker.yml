@@ -1,0 +1,15 @@
+# Starts the app the way a judge will: one command, no .env file, no keys.
+name: starts-with-docker
+on: [push, workflow_dispatch]
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - run: curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/health
+      - run: curl --fail --silent http://localhost:3000/ | grep -i relay
+      - run: curl --fail --silent -c j -b j http://localhost:3000/api/meta | grep '"voice_ai":false'
+      - if: failure()
+        run: docker compose logs

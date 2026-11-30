@@ -72,6 +72,9 @@ function Talk({ id, data, close }: { id: string; data: CallData; close: () => vo
   }
   const talk = useTalk((said) => { think(said) }, 1600)
 
+  /** Leaving: a reply still on its way is ignored. */
+  const drop = () => { asked.current += 1; talk.halt() }
+
   if (screen === 'ring') {
     return (
       <Phone mood="idle" title="रिले">
@@ -107,7 +110,7 @@ function Talk({ id, data, close }: { id: string; data: CallData; close: () => vo
       <div className="h-bar">
         {screen !== 'bye' && <Round color="blue" icon={talk.mood === 'listening' ? 'stop' : 'mic'} label={talk.mood === 'listening' ? 'Done speaking' : 'Ask'}
           onClick={() => talk.mood === 'listening' ? talk.finish() : talk.listen()} />}
-        <HomeButton onClick={talk.halt} /><CloseButton onClick={close} />
+        <HomeButton onClick={drop} /><CloseButton onClick={() => { drop(); close() }} />
       </div>
     </Phone>
   )

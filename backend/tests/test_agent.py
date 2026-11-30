@@ -24,6 +24,7 @@ def ai(monkeypatch):
     fake = Fake()
     fake.seen = []
     monkeypatch.setattr(chat, "reply", fake)
+    monkeypatch.setattr(chat, "available", lambda: True)
     return fake
 
 
@@ -61,7 +62,8 @@ def test_ordinary_sentences_are_not_controls(role, said):
 
 def test_an_unusable_ai_reply_is_admitted_not_guessed(client, monkeypatch):
     monkeypatch.setattr(chat, "reply", lambda *a, **k: "hmm")
-    assert "समझ नहीं पाया" in teacher(client, "कुछ भी")["say"]
+    monkeypatch.setattr(chat, "available", lambda: True)  # a key is set; the reply is unusable
+    assert "दिक्कत" in teacher(client, "कुछ भी")["say"]
 
 
 # ---- teacher
@@ -71,7 +73,7 @@ def test_note_is_asked_for_then_saved_for_the_class_named(client, ai):
     assert first["view"]["type"] == "record" and first["view"]["section"] == "7A"
     ai.next = {"action": "save_note", "content": "I have taught photosynthesis"}
     saved = teacher(client, "I have taught photosynthesis", first["context"])
-    assert saved["view"]["type"] == "saved" and saved["view"]["section"] == "7A" and "सूचना" in saved["view"]["notice"]
+    assert saved["view"]["type"] == "saved" and saved["view"]["section"] == "7A" and "संदेश" in saved["view"]["notice"]
 
 
 def test_a_note_given_in_one_sentence_is_saved_even_if_the_ai_only_heard_a_start(client, ai):
@@ -163,18 +165,19 @@ def test_a_finished_lesson_is_saved_as_completed(client, ai):
     assert (row["answered"], row["score"], row["status"]) == (5, 100, "completed")
 
 
-def test_the_ai_can_pick_the_answer_meant(client, ai):
+def test_the_ai_never_marks_by_itself(client, ai):
     client.post("/api/lesson/riya/start?subject=sci&greet=true")
-    ai.next = {"action": "answer", "option": 1}
-    res = lesson_say(client, "मुझे लगता है पौधा अपने आप तैयार करता होगा ना")
+    ai.next, ai.text = {"action": "answer", "option": 1}, "0"  # the strict second reading is unsure
+    assert lesson_say(client, "हाइड्रोजन होगी शायद")["lesson"]["slide"]["id"] == "check"
+    ai.text = "1"
+    res = lesson_say(client, "मुझे लगता है पौधा अपने आप तैयार करता होगा")
     assert res["lesson"]["slide"]["id"] == "air"
 
 
 def test_harm_gets_the_fixed_reply_and_flags_the_teacher(client, ai):
     client.post("/api/lesson/riya/start?subject=sci&greet=true")
-    ai.next = {"action": "chat"}
     res = lesson_say(client, "पापा ने मुझे मारा")
-    assert "भरोसे वाले बड़े" in spoken(res) and res["lesson"]["slide"]["id"] == "check"
+    assert res["action"] == "unsafe" and "1098" in res["say"]
     row = live(client, ai)[0]
     assert row["flag"] and row["answered"] == 0
 

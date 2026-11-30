@@ -5,6 +5,7 @@
 """
 import json
 import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
@@ -12,13 +13,13 @@ from ..providers import chat
 
 ACTIONS = {
     "teacher": ("start_note", "save_note", "show_class", "show_weak", "show_child", "show_today", "show_reteach",
-                "draft_homework", "send_homework", "hide", "stop", "close", "unknown"),
+                "draft_homework", "send_homework", "message_parent", "show_messages", "hide", "stop", "close", "unknown"),
     "parent": ("overall", "math", "science", "weak", "strength", "help", "homework", "time", "home_question", "talk",
-               "repeat", "stop", "end", "unknown"),
-    "child": ("answer", "explain", "doubt", "ask", "other_subject", "progress", "resume", "repeat", "stop", "end", "chat"),
+               "repeat", "tell_teacher", "messages", "stop", "end", "unknown"),
+    "child": ("answer", "explain", "doubt", "ask", "other_subject", "progress", "resume", "repeat", "practice", "ask_teacher", "unsafe", "stop", "end", "chat"),
 }
 # Whole-sentence controls. Each pattern must cover everything that was said, so "बस स्टॉप" inside a sentence is not "stop".
-_FILLER = r"(?:\s(?:सर|मैम|रिले|जी|प्लीज|please|sir|ज़रा|जरा|अभी|ना|न))*"
+_FILLER = r"(?:सर|मैम|रिले|जी|प्लीज|please|sir|जरा|अभी|ना|न)"  # polite words around a control
 _STOP = r"(?:रुको|रुकिए|रुकिये|रुकें|रुक जाओ|रुक जाइए|ठहरो|ठहरिए|स्टॉप|स्टाप|स्टोप|stop|wait|वेट|बस करो|बस कीजिए|चुप|चुप हो जाओ|चुप रहो|एक मिनट|one minute|stop it|stop talking)"
 _CLOSE = (r"(?:(?:(?:ऐप|एप|app|the app|द ऐप|इसे|कॉल)\s)?(?:बंद करो|बंद कर दो|बंद कीजिए|बंद करें|क्लोज करो|क्लोज|close(?: the app| it| app)?|"
           r"क्लोज द ऐप)(?:\s(?:ऐप|एप))?)")
@@ -26,18 +27,25 @@ _NO = (r"(?:(?:नहीं|नही|ना|no|नो|बस)(?:\s(?:नही�
        r"और कुछ नहीं|कुछ नहीं|धन्यवाद|थैंक यू|थैंक्यू|thank you|thanks|bye|बाय|अलविदा|nothing else)")
 
 
+def _norm(text: str) -> str:
+    """Speech is compared without the dot under letters like ज़, however it was typed."""
+    return unicodedata.normalize("NFD", text.lower()).replace("\u093c", "")
+
+
 def _plain(said: str) -> str:
-    return " ".join(re.sub(r"[.,!?।'\"“”:-]", " ", said.lower().replace("़", "")).split())
+    return " ".join(re.sub(r"[.,!?।'\"“”:-]", " ", _norm(said)).split())
 
 
 def _whole(pattern: str, said: str) -> bool:
-    return re.fullmatch(rf"(?:{_FILLER.strip()}\s)?(?:{pattern})(?:\s(?:{pattern}))*{_FILLER}", _plain(said)) is not None
+    pattern = _norm(pattern)
+    whole = rf"(?:{_FILLER}\s)*(?:{pattern})(?:\s(?:{pattern}))*(?:\s{_FILLER})*"
+    return re.fullmatch(whole, _plain(said)) is not None
 
 
 def control(role: str, said: str) -> str | None:
-    if _whole(_CLOSE.replace("़", ""), said):
+    if _whole(_CLOSE, said):
         return "close" if role == "teacher" else "end"
-    if _whole(_STOP.replace("़", ""), said):
+    if _whole(_STOP, said):
         return "stop"
     if role == "parent" and _whole(_NO, said):
         return "end"
@@ -58,7 +66,7 @@ def decide(role: str, said: str, situation: str) -> dict:
     if fixed:
         return {**empty, "action": fixed, "by": "control"}
     raw = chat.reply([{"role": "system", "content": _sections()[role]},
-                      {"role": "user", "content": f"{situation}\nThey said: {said[:500]}"}], max_tokens=150, model=chat.FAST, temperature=0)
+                      {"role": "user", "content": f"{situation}\nThey said: {said[:500]}"}], max_tokens=400, model=chat.FAST, temperature=0)
     found = re.search(r"\{.*?\}", raw or "", re.DOTALL)
     try:
         got = json.loads(found.group(0)) if found else {}

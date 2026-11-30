@@ -10,7 +10,7 @@ POINTS = {"correct": 1.0, "helped": 0.5, "not_yet": 0.0}
 
 def _ready(s: Session) -> None:
     """Sandboxes copied before these tables existed get them here."""
-    for table in (M.AnswerLog, M.ChildSummary):
+    for table in (M.AnswerLog, M.ChildSummary, M.Message):
         table.__table__.create(s.connection(), checkfirst=True)
 
 
@@ -29,7 +29,8 @@ def _summary(s: Session, student_id: str, subject: str) -> M.ChildSummary:
 def _recount(s: Session, student_id: str, subject: str, status: str | None = None) -> M.ChildSummary:
     s.flush()
     rows = _answers(s, student_id, subject)
-    questions = [r for r in rows if r.kind == "question" and r.outcome]
+    asked = {step["id"] for step in engine.content(subject)["steps"]}  # the next-day question is not one of the five
+    questions = [r for r in rows if r.kind == "question" and r.outcome and r.question in asked]
     summary = _summary(s, student_id, subject)
     summary.answered = len(questions)
     summary.score = round(100 * sum(POINTS[r.outcome] for r in questions) / len(questions)) if questions else None
@@ -65,6 +66,16 @@ def note(s: Session, student_id: str, subject: str, kind: str, question: str, sa
     _recount(s, student_id, subject)
 
 
+def restart(s: Session, student_id: str, subject: str) -> None:
+    """Starting again: today's marks begin afresh. Doubts and worries are kept."""
+    _ready(s)
+    old = [r for r in _answers(s, student_id, subject) if r.kind == "question"]
+    for row in old:
+        s.delete(row)
+    if old:
+        _recount(s, student_id, subject)
+
+
 def end(s: Session, student_id: str, subject: str) -> None:
     """The child stopped for today. What was done is already saved."""
     _ready(s)
@@ -82,3 +93,39 @@ def today(s: Session, students: list[M.Student], subject: str) -> list[dict]:
     out = [{"id": r.student_id, "name": names[r.student_id], "answered": r.answered, "total": r.total, "score": r.score,
             "status": r.status, "hard": r.hard, "doubts": r.doubts, "flag": r.flag} for r in rows if r.student_id in names]
     return sorted(out, key=lambda r: (not r["flag"], r["score"] if r["score"] is not None else 101))
+
+
+# ---- levels ----
+def levels(s: Session, student_id: str) -> list[M.ConceptMastery]:
+    return list(s.exec(select(M.ConceptMastery).where(M.ConceptMastery.student_id == student_id)))
+
+
+def practised(s: Session, student_id: str, concept: str, level: int, said: str, outcome: str | None, tries: int,
+              reached: int | None) -> None:
+    """One practice answer, and the child's level on that idea once a question is finished."""
+    _ready(s)
+    s.add(M.AnswerLog(student_id=student_id, subject="sci", date=TODAY.isoformat(), kind="practice",
+                      question=f"{concept}:L{level}", said=said[:300], outcome=outcome, tries=tries))
+    if reached is not None:
+        row = s.get(M.ConceptMastery, (student_id, concept)) or M.ConceptMastery(student_id=student_id, concept_id=concept)
+        row.level, row.last_seen = reached, TODAY.isoformat()
+        s.add(row)
+
+
+# ---- messages ----
+def send(s: Session, student_id: str, sender: str, to: str, kind: str, text: str) -> None:
+    _ready(s)
+    s.add(M.Message(date=TODAY.isoformat(), student_id=student_id, sender=sender, to=to, kind=kind, text=text[:500]))
+
+
+def inbox(s: Session, to: str, student_ids: list[str]) -> list[M.Message]:
+    """Newest first."""
+    _ready(s)
+    rows = s.exec(select(M.Message).where(M.Message.to == to).order_by(M.Message.id.desc())).all()
+    return [r for r in rows if r.student_id in student_ids]
+
+
+def heard(s: Session, rows: list[M.Message]) -> None:
+    for row in rows:
+        row.heard = True
+        s.add(row)

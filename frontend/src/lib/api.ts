@@ -5,7 +5,8 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch('/api' + path, { credentials: 'same-origin', ...init })
+  // Nothing waits for ever: a screen must always be able to ask again.
+  const res = await fetch('/api' + path, { credentials: 'same-origin', signal: AbortSignal.timeout(20_000), ...init })
   const body = await res.json().catch(() => null)
   if (!res.ok) {
     const detail = typeof body?.detail === 'string' ? body.detail : `Something went wrong (${res.status}).`

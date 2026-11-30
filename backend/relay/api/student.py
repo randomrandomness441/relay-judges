@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 from .. import sandbox
 from ..agent import run
-from ..services import classroom, lesson, progress, report_app, student
+from ..services import board, classroom, lesson, progress, report_app, student
 from .deps import sid
 from .teacher import read, write
 
@@ -74,6 +74,7 @@ class VoiceContext(BaseModel):
     view: str | None = Field(default=None, max_length=20)
     child: str | None = Field(default=None, max_length=20)
     ids: list[str] = Field(default=[], max_length=60)
+    draft: str | None = Field(default=None, max_length=500)  # a message waiting for "भेज दो"
     pick: bool = False  # a child was tapped on screen
 
 
@@ -104,6 +105,40 @@ def relay_student(student_id: str, subject: str = "sci", me: str = Depends(sid))
 @router.get("/teacher-voice/{teacher_id}")
 def teacher_hello(teacher_id: str, me: str = Depends(sid)):
     return read(me, lambda s, _cur: classroom.hello(s, teacher_id))
+
+
+class NoteIn(BaseModel):
+    text: str = Field(min_length=3, max_length=1000)
+    id: int | None = None
+
+
+class PracticeIn(BaseModel):
+    concept: str = Field(max_length=30)
+
+
+@router.get("/board/child/{student_id}")
+def board_child(student_id: str, me: str = Depends(sid)):
+    return write(me, board.child, student_id)
+
+
+@router.post("/board/child/{student_id}/practice")
+def board_practice(student_id: str, body: PracticeIn, me: str = Depends(sid)):
+    return write(me, board.start_practice, student_id, body.concept)
+
+
+@router.get("/board/class/{section}")
+def board_class(section: str, me: str = Depends(sid)):
+    return write(me, board.classroom_view, section)
+
+
+@router.get("/board/notes/{teacher_id}/{section}")
+def board_notes(teacher_id: str, section: str, me: str = Depends(sid)):
+    return read(me, board.lesson_notes, teacher_id, section)
+
+
+@router.post("/board/notes/{teacher_id}/{section}")
+def board_save(teacher_id: str, section: str, body: NoteIn, me: str = Depends(sid)):
+    return write(me, board.save_note, teacher_id, section, body.text, body.id)
 
 
 @router.get("/relay-week/{section}")

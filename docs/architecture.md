@@ -28,8 +28,22 @@ agent/repo.py      saves and counts   →   SQLite
 | `LessonRun` | Child's lesson, teacher's homework | Where the lesson is |
 | `AnswerLog` | After each answer, doubt or worry | Question, words, outcome, tries |
 | `ChildSummary` | Recounted after each of those | Answered, score, status, hard ideas, doubts, flag |
+| `ConceptMastery` | After each finished practice question | The child's level (0–4) on an idea |
+| `Message` | Note, message, absence, meeting or question | From, to, child, kind, words, heard |
 
-Parents save nothing. Score: right first time 1, after help 0.5, not yet 0, over the questions answered.
+Parents save only messages they ask to leave. Score: right first time 1, after help 0.5, not yet 0, over the questions answered.
+
+## Button menus
+`services/board.py` serves the ☰ menus from the same tables: progress for a child or class, and lesson notes to add or
+edit. They need no AI.
+
+## Level practice
+`seed/levels_hi.json` has 20 spoken Hindi questions: five science ideas, four levels each. Homework from a teacher, or a
+child asking for practice, runs `engines/ladder.py`: right first time goes up; stuck gets a hint, then two choices, then
+the answer and an easier level; right after help stops there; at most four questions. A new child starts from the saved
+level, or from the class rating (help 1, watch 2, good 3). The AI judges only answers that key words cannot.
+
+Rules that hold whatever the AI chooses are in [`rules.md`](rules.md).
 
 ## Not done
 - The child's ten questions are prebuilt (leaf food, half of a half). They do not change with the teacher's note.

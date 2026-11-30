@@ -69,7 +69,7 @@ def ideas(s: Session, child: M.Student, subject: str) -> list[dict]:
         number = int(r.concept_id.rsplit("c", 1)[1])
         if r.concept_id.startswith("sci7") and number in report_app.PLAIN:
             q, a = CONCEPT_CHECK[number]
-            out.append({"text": report_app.PLAIN[number], "level": r.level, "q": q, "a": a})
+            out.append({"id": r.concept_id, "text": report_app.PLAIN[number], "level": r.level, "q": q, "a": a})
     return out
 
 

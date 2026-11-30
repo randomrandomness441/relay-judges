@@ -247,3 +247,15 @@ class ChildSummary(SQLModel, table=True):
     hard: list = J()  # ideas that needed help
     doubts: int = 0
     flag: bool = False  # the teacher should speak with this child
+
+
+class Message(SQLModel, table=True):
+    """Something one person wants another to hear: teacher to parent, parent or child to teacher. Stays in the app."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    date: str = Field(index=True)
+    student_id: str = Field(index=True)  # the child it is about
+    sender: str  # teacher | parent | child
+    to: str = Field(index=True)  # teacher | parent
+    kind: str = "note"  # note | homework | question | absence | meeting | worry
+    text: str = ""
+    heard: bool = False

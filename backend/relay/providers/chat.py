@@ -1,5 +1,6 @@
 """Sarvam chat: understands a parent's own wording and replies to open talk. Without a key, saved answers are used."""
 import logging
+import time
 
 import httpx
 
@@ -10,6 +11,7 @@ URL = "https://api.sarvam.ai/v1/chat/completions"
 FAST = "sarvam-105b-conversations"  # labelling a question
 BETTER = "sarvam-105b"  # replying to open talk
 TIMEOUT = 6.0  # a parent is waiting on the line
+RETRY_AFTER = (0.7, 1.5)
 
 # One connection kept open, so each question skips the network handshake.
 _http = httpx.Client(timeout=TIMEOUT)
@@ -24,11 +26,16 @@ def reply(messages: list[dict], max_tokens: int = 300, model: str = FAST, temper
     if not available():
         return None
     try:
-        res = _http.post(URL, headers={"api-subscription-key": config.env("SARVAM_API_KEY")},
-                         json={"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature,
-                               "reasoning_effort": None})  # reasoning off: it would add seconds
+        for wait in (*RETRY_AFTER, None):
+            res = _http.post(URL, headers={"api-subscription-key": config.env("SARVAM_API_KEY")},
+                             json={"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature,
+                                   "reasoning_effort": None})  # reasoning off: it would add seconds
+            if wait is None or res.status_code not in (429, 502, 503):
+                break
+            time.sleep(wait)  # too many requests at once: try again shortly
         res.raise_for_status()
         return (res.json()["choices"][0]["message"]["content"] or "").strip() or None
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as error:
-        log.warning("Sarvam chat failed (%s); a saved answer will be used", type(error).__name__)
+        status = getattr(getattr(error, "response", None), "status_code", "")
+        log.warning("Sarvam chat failed (%s %s); a saved answer will be used", type(error).__name__, status)
         return None

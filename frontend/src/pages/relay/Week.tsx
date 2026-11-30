@@ -40,6 +40,8 @@ export type View = { section: string } & (
   | { type: 'homework'; subject: string; groups: Group[] }
   | { type: 'sent'; subject: string; count: number }
   | { type: 'record'; heard?: string }
+  | { type: 'message'; name: string; text: string; sent: boolean }
+  | { type: 'messages'; items: { name: string; from: string; text: string; new: boolean }[] }
   | { type: 'saved'; heard: string; lessons: string[]; pages: string | null; notice: string | null })
 const CHILD_MARK = { help: '✕ मदद चाहिए', doing: '◐ बीच में', good: '✓ ठीक' }
 
@@ -160,12 +162,23 @@ export function Answer({ view, onChild, onAsk }: { view: View; onChild: (id: str
   )
   if (view.type === 'saved') return (
     <div className="h-stats">
-      {view.notice && <div className="h-notice" role="status"><b>🔔 सूचना भेजी गई</b>{view.notice}<small>(इस डेमो में ऐप के अंदर)</small></div>}
+      {view.notice && <div className="h-notice" role="status"><b>🔔 संदेश सेव हुआ</b>{view.notice}<small>(ऐप के अंदर; फ़ोन पर कुछ नहीं गया)</small></div>}
       <div className="h-stat done"><strong>सेव हो गया ✓</strong><br />{view.section} · आज का नोट</div>
       <div className="h-stat"><b>पढ़ाया गया पाठ</b>
         {view.lessons.length ? view.lessons.map((x) => <div key={x}>{x}</div>) : 'आज कक्षा नहीं हुई'}
         {view.pages && <small>पेज {view.pages}</small>}</div>
       <div className="h-stat"><b>आपने कहा</b>“{view.heard}”</div>
+    </div>
+  )
+  if (view.type === 'message') return (
+    <div className="h-stats">
+      <div className={`h-stat ${view.sent ? 'done' : ''}`}><strong>{view.sent ? 'सेव हो गया ✓' : 'भेजने से पहले देखिए'}</strong><br />{view.name} के माता-पिता</div>
+      <div className="h-stat">“{view.text}”</div>
+    </div>
+  )
+  if (view.type === 'messages') return (
+    <div className="h-stats">
+      {view.items.map((m, i) => <div className="h-stat" key={i}><b>{m.new ? '● ' : ''}{m.name} · {m.from === 'parent' ? 'माता-पिता' : 'बच्चा'}</b>“{m.text}”</div>)}
     </div>
   )
   if (view.type === 'sent') return (

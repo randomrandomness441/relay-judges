@@ -3,9 +3,11 @@ services:
     build: .
     ports:
       - "3000:3000"
-    # Keys are optional. With no .env file these are empty and Relay runs in demo mode.
+    # Read from .env. The voice app needs SARVAM_API_KEY; see README.md.
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       RELAY_CLAUDE_MODEL: ${RELAY_CLAUDE_MODEL:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      # The full version, linked from the "API key not set" message. Paste the live address after ":-".
+      RELAY_LIVE_URL: ${RELAY_LIVE_URL:-}
     restart: unless-stopped
