@@ -290,9 +290,9 @@ def test_a_spoken_lesson_outside_the_textbook_is_still_kept(client, ai):
 
 def test_without_a_key_unknown_requests_point_to_the_live_link(client, keyless, monkeypatch):
     for res in (teacher(client, "xyz abc"), parent(client, "xyz abc")):
-        assert "API key" in res["say"] and "लाइव लिंक" in res["say"]
+        assert res["say"].startswith("API key not set") and "live link" in res["say"]
     client.post("/api/lesson/riya/start?subject=sci&greet=true")
-    assert "लाइव लिंक" in lesson_say(client, "xyz abc")["say"]
+    assert "live link" in lesson_say(client, "xyz abc")["say"]
     monkeypatch.setenv("RELAY_LIVE_URL", "https://relay.example.com")
     assert client.get("/api/meta").json()["live_url"] == "https://relay.example.com"
     monkeypatch.setenv("RELAY_LIVE_URL", "javascript:alert(1)")

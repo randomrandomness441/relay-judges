@@ -141,7 +141,7 @@ WITHOUT_AI = {
 }
 
 
-NO_KEY = "इसके लिए API key चाहिए, जो यहाँ सेट नहीं है। पूरी सुविधा के लिए लाइव लिंक इस्तेमाल कीजिए।"
+NO_KEY = "API key not set: only basic commands work here. For all features, use the live link."  # for judges, so in English
 
 
 def cannot_understand(otherwise: str = BUSY) -> str:

@@ -163,7 +163,7 @@ export function Phone({ mood, left, title, right, children }: {
         <p className="h-nokey" role="note">
           API key not set: only basic commands work here.{' '}
           {meta.live_url ? <>For all features, use the <a href={meta.live_url} target="_blank" rel="noreferrer">live link</a>.</>
-            : 'For all features, use the live link in the README.'}
+            : 'For all features, use the live link.'}
         </p>
       )}
       {children}
