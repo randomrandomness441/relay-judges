@@ -287,8 +287,8 @@ from two choices 0.20; today's new concepts weigh double. See
 `seed/sci7_ch10_relay.json` was written for this build and needs a teacher's review before real use. NCERT question
 stems are paraphrased; production use needs permission or licensed content.
 
-## Built by voice with Wispr Flow
+## How we used Wispr Flow
 
-The hackathon asks teams to direct the build by voice with **Wispr Flow**.
+We used **Wispr Flow**, a voice dictation tool, to research the product: we spoke our questions and ideas instead of
+typing them. The app itself does not call Wispr Flow; it listens with the browser's speech recognition.
 
-<!-- TEAM: before submitting, replace this comment with how you actually used Wispr Flow (which instructions you dictated, a screenshot or two). -->
