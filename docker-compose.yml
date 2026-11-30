@@ -8,6 +8,6 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       RELAY_CLAUDE_MODEL: ${RELAY_CLAUDE_MODEL:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
-      # The full version, linked from the "API key not set" message. Paste the live address after ":-".
-      RELAY_LIVE_URL: ${RELAY_LIVE_URL:-}
+      # The full version, linked from the "API key not set" message.
+      RELAY_LIVE_URL: ${RELAY_LIVE_URL:-https://relay-rkj5.onrender.com/relay}
     restart: unless-stopped

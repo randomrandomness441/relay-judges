@@ -11,5 +11,6 @@ jobs:
       - run: curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/health
       - run: curl --fail --silent http://localhost:3000/ | grep -i relay
       - run: curl --fail --silent -c j -b j http://localhost:3000/api/meta | grep '"voice_ai":false'
+      - run: curl --fail --silent -c j -b j http://localhost:3000/api/meta | grep '"live_url":"https://relay-rkj5.onrender.com/relay"'
       - if: failure()
         run: docker compose logs

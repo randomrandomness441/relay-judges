@@ -10,7 +10,7 @@ Flow *India Runs on Voice* hackathon (Round 2, Inclusive education).
 
 | | |
 |---|---|
-| **All features** | Live link: _added before submission_ |
+| **All features** | **Live: https://relay-rkj5.onrender.com/relay** (free hosting: the first visit may take about a minute to wake) |
 | **Run the code** | `docker compose up`, then open http://localhost:3000. No key is needed; the app says when a feature needs one |
 
 ## Contents
