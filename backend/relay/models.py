@@ -158,6 +158,15 @@ class StudentDay(SQLModel, table=True):
     finished_at: Optional[str] = None
 
 
+class LessonRun(SQLModel, table=True):
+    """One child's goal lesson on one day."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    student_id: str = Field(index=True)
+    date: str = Field(index=True)
+    subject: str  # math | sci
+    state: dict = J(dict)
+
+
 class CallTurn(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     student_day_id: int = Field(index=True)
@@ -209,3 +218,32 @@ class SandboxMeta(SQLModel, table=True):
     clock: str = "2026-11-30T14:00"
     scenario: str = "normal"
     scene: int = 0
+
+
+class AnswerLog(SQLModel, table=True):
+    """One thing a child did in a lesson: a question answered, a doubt asked, or a worry to look at."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    student_id: str = Field(index=True)
+    date: str = Field(index=True)
+    subject: str  # math | sci
+    kind: str  # question | doubt | safety
+    question: str = ""
+    idea: str = ""
+    said: str = ""
+    outcome: Optional[str] = None  # correct | helped | not_yet
+    tries: int = 0
+
+
+class ChildSummary(SQLModel, table=True):
+    """A child's day in one subject, worked out from the answers after each one."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    student_id: str = Field(index=True)
+    date: str = Field(index=True)
+    subject: str
+    answered: int = 0
+    total: int = 0
+    score: Optional[int] = None  # out of 100, over the questions answered
+    status: str = "in_progress"  # in_progress | completed | ended_early
+    hard: list = J()  # ideas that needed help
+    doubts: int = 0
+    flag: bool = False  # the teacher should speak with this child

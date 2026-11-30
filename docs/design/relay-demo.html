@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="hi" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay demo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"SF Pro Display","Noto Sans Devanagari",system-ui,sans-serif;background:#E9E9EC;color:#1D1D1F;padding:16px 16px 40px}
+button{font-family:inherit;cursor:pointer;color:inherit}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+nav button,.side button{border:0;border-radius:22px;padding:10px 18px;font-size:14px;font-weight:600;background:#fff}
+nav button[aria-pressed=true],.side button.dark{background:#1D1D1F;color:#fff}
+.wrap{display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.phone{width:360px;max-width:100%;height:700px;background:#FBFBFD;border-radius:46px;box-shadow:0 30px 60px -22px rgba(0,0,0,.35),0 0 0 8px #111;overflow:hidden;display:flex;flex-direction:column;padding:22px 22px 24px;text-align:center}
+.top{display:grid;grid-template-columns:76px 1fr 76px;align-items:center;min-height:44px}
+.back{border:0;background:#F0F0F4;border-radius:20px;height:40px;font-size:14px;font-weight:600}
+.who{font-size:13px;color:#86868B;font-weight:600}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow-y:auto}
+.body>*{flex-shrink:0}
+.halo{width:150px;height:150px;border-radius:50%;background:conic-gradient(#5AC8FA,#AF8CFF,#FF8CC6,#5AC8FA);-webkit-mask:radial-gradient(circle,transparent 60%,#000 62%);mask:radial-gradient(circle,transparent 60%,#000 62%);animation:spin 8s linear infinite}
+.halo.small{width:54px;height:54px}
+.speaking .halo{animation:spin 2.2s linear infinite,swell 1s ease-in-out infinite}
+.listening .halo{animation:spin 4s linear infinite,swell 2s ease-in-out infinite;-webkit-mask:radial-gradient(circle,transparent 44%,#000 46%);mask:radial-gradient(circle,transparent 44%,#000 46%)}
+.title{font-size:26px;font-weight:600;letter-spacing:-.01em}
+.line{font-size:20px;line-height:1.55;font-weight:500;animation:up .5s ease-out}
+.card{width:100%;background:#F2F2F7;border-radius:28px;padding:10px;animation:up .5s ease-out}
+.card.good{background:#E4F8EA}.card.fix{background:#FFF0E6}.card.hint{background:#FFF8DB}
+.card svg{width:100%;height:auto;display:block;max-height:250px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding-top:10px}
+.chips button{border:0;border-radius:18px;background:#F0F0F4;padding:12px 15px;font-size:15px;font-weight:600;min-height:44px}
+.bar{display:flex;gap:30px;justify-content:center;align-items:center;padding-top:14px}
+.round{width:64px;height:64px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center}
+.round svg{width:27px;height:27px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.green{background:#30C463}.red{background:#FF453A}.blue{background:#0A84FF}.blue.on{animation:swell .8s ease-in-out infinite;background:#30C463}
+.dots{display:flex;gap:6px;justify-content:center;padding:6px 0}.dots i{width:9px;height:9px;border-radius:5px;background:#D9D9DE}.dots i.on{background:#30C463}.dots i.now{background:#0A84FF;width:22px}
+.heard{font-size:13px;color:#0A84FF;min-height:17px;margin-top:6px}
+.big{width:100%;border:0;border-radius:22px;background:#F0F0F4;padding:20px;font-size:22px;font-weight:600}
+.side{width:340px;max-width:100%;background:#fff;border-radius:24px;padding:18px;font-size:13px;line-height:1.5}
+.side h2{font-size:15px;margin-bottom:8px}
+.side .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.side button{background:#F0F0F4;font-size:13px;padding:9px 14px}
+.side li{list-style:none;border-left:3px solid #D9D9DE;padding:4px 0 8px 10px}
+.side li.ok{border-color:#30C463}.side li.x{border-color:#FF9F0A}.side li.pre{border-color:#AF52DE}.side li.end{border-color:#0A84FF}
+.side li b{display:block}.side li span{color:#6E6E73}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes swell{50%{scale:1.08}}@keyframes up{from{opacity:0;transform:translateY(10px)}}
+.grow{transform-box:fill-box;transform-origin:center;animation:pop .6s cubic-bezier(.2,1.4,.4,1) both}@keyframes pop{from{transform:scale(.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<nav>
+  <button data-tab="parent">Parent</button><button data-tab="math">Child · Fractions</button>
+  <button data-tab="sci">Child · Science</button><button data-tab="teacher">Teacher</button>
+  <button id="sound">Sound: off</button>
+</nav>
+<div class="wrap"><div class="phone" id="phone"></div><aside class="side" id="side"></aside></div>
+<script>
+/* ---------- pictures ---------- */
+const svg = (inner, label, box='0 0 300 220') => `<svg viewBox="${box}" role="img" aria-label="${label}">${inner}</svg>`;
+const txt = (x,y,t,size=22,fill='#1D1D1F') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="700" fill="${fill}">${t}</text>`;
+/* A roti cut into pieces. cuts: list of pieces as shares of the circle; filled: how many are coloured. */
+function disc(cx,cy,r,shares,filled){
+  let a=-Math.PI/2, out=`<circle cx="${cx}" cy="${cy}" r="${r+5}" fill="#C98B3C"/>`;
+  shares.forEach((s,i)=>{
+    const b=a+s*2*Math.PI, p=t=>`${cx+r*Math.cos(t)} ${cy+r*Math.sin(t)}`;
+    out+=`<path class="grow" style="animation-delay:${i*.12}s" d="M${cx} ${cy}L${p(a)}A${r} ${r} 0 ${s>.5?1:0} 1 ${p(b)}Z" fill="${i<filled?'#FF9F0A':'#F8D9A0'}" stroke="#7A4A12" stroke-width="3"/>`; a=b;
+  });
+  return out;
+}
+const eq = n => Array(n).fill(1/n);
+const roti = (n,filled=0,label='') => svg(disc(150,100,82,eq(n),filled)+(label?txt(150,212,label):''),`roti in ${n} equal pieces`);
+const cuts = () => svg(disc(78,105,62,[.5,.5],0)+disc(222,105,62,[.72,.28],0)+txt(78,206,'A')+txt(222,206,'B'),'two rotis cut differently');
+const two = (a,b,la,lb) => svg(disc(78,100,60,eq(a),1)+disc(222,100,60,eq(b),1)+txt(78,205,la)+txt(222,205,lb),`one of ${a} and one of ${b}`);
+const same = () => svg(disc(78,100,60,eq(2),1)+disc(222,100,60,eq(4),2)+txt(78,205,'1/2')+txt(222,205,'2/4'),'one half and two quarters');
+/* The plant. on: which things are shown; mark: what is circled. */
+function plant(on=[],mark){
+  const has=k=>on.includes(k), at={leaf:[200,88],sun:[44,42],water:[72,196],air:[62,108],o2:[258,46],root:[150,196]};
+  return svg(`<rect width="300" height="220" rx="20" fill="#DDF1FF"/><path d="M0 178Q80 168 150 178T300 178V220H0Z" fill="#B98A5A"/>
+  <path d="M150 178v34M150 190l-28 22M150 194l30 20" stroke="#6B4423" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M150 180V70" stroke="#237A4B" stroke-width="10" stroke-linecap="round"/><path d="M154 100C176 50 236 46 258 76C232 118 184 128 154 100Z" fill="#2FB574" stroke="#176340" stroke-width="3"/>
+  <path d="M148 134C120 104 76 110 64 138C90 166 130 162 148 134Z" fill="#279F65" stroke="#176340" stroke-width="3"/>
+  ${has('sun')?'<g class="grow"><circle cx="44" cy="42" r="22" fill="#FFC93C"/><path d="M72 56L170 84" stroke="#F5A300" stroke-width="5" stroke-dasharray="7 7"/></g>':''}
+  ${has('water')?'<g class="grow">'+[[60,194],[84,206],[104,190]].map(([x,y])=>`<path d="M${x} ${y-12}q10 14 0 19q-10-5 0-19Z" fill="#0A84FF"/>`).join('')+'</g>':''}
+  ${has('air')?'<g class="grow"><circle cx="48" cy="108" r="20" fill="#D6DBE3"/>'+txt(48,113,'CO₂',13)+'<path d="M72 106L170 92" stroke="#6E6E73" stroke-width="4" stroke-dasharray="6 6"/></g>':''}
+  ${has('o2')?'<g class="grow"><circle cx="262" cy="40" r="20" fill="#fff"/>'+txt(262,45,'O₂',13)+'<circle cx="234" cy="26" r="9" fill="#fff"/></g>':''}
+  ${has('food')?'<g class="grow"><rect x="190" y="132" width="62" height="28" rx="14" fill="#fff"/>'+txt(221,151,'खाना',13)+'</g>':''}
+  ${mark?`<circle cx="${at[mark][0]}" cy="${at[mark][1]}" r="30" fill="none" stroke="#FF453A" stroke-width="5" class="grow"/>`+txt(at[mark][0],at[mark][1]+8,'?',24,'#FF453A'):''}`,'plant picture');
+}
+
+/* ---------- lessons: one goal each. A question = words, picture, spoken answers. ---------- */
+const O=(label,keys)=>({label,type:'ok',keys});
+const X=(label,keys,say,pic)=>({label,type:'x',keys,say,pic});
+const IDK={label:'पता नहीं',type:'idk',keys:['पता नहीं','नहीं पता','मालूम नहीं']};
+const Q=(say,pic,opts,hint,hintPic,show)=>({say,pic,opts:[...opts,IDK],hint,hintPic,show});
+const LESSONS = {
+ math:{ goal:'भिन्न (fraction): कौन सा हिस्सा बड़ा है', start:'half', order:['half','quarter','three','compare'], stretch:'equal', skills:{
+  share:{name:'Equal parts (prerequisite)', qs:[
+    Q('किस रोटी के दो बराबर हिस्से हैं? A या B?',cuts(),[O('A',['ए','पहली','a']),X('B',['बी','दूसरी','b'],'B में एक टुकड़ा बड़ा है, एक छोटा। बराबर नहीं हुए।',cuts())],'दोनों टुकड़े एक जैसे बड़े होने चाहिए।',cuts(),'A में दोनों टुकड़े बराबर हैं।'),
+    Q('एक रोटी दो दोस्तों में बराबर बाँटनी है। कितने टुकड़े करोगे?',roti(1),[O('दो',['दो','2']),X('तीन',['तीन','3'],'दो दोस्त हैं, तो दो टुकड़े काफ़ी हैं।',roti(2,1))],'हर दोस्त को एक टुकड़ा।',roti(2),'दो बराबर टुकड़े।')]},
+  half:{name:'Half', pre:'share', qs:[
+    Q('रोटी के दो बराबर हिस्से किए। रंग वाला हिस्सा क्या कहलाता है?',roti(2,1),[O('आधा',['आधा','हाफ','एक बटा दो','aadha']),X('चौथाई',['चौथाई','पाव'],'चौथाई तब, जब चार टुकड़े हों। यहाँ दो हैं।',roti(2,1))],'दो में से एक। रोज़ इसे क्या कहते हैं?',roti(2,1,'2 में से 1'),'इसे आधा कहते हैं: 1/2।'),
+    Q('इस रोटी में कितना हिस्सा रंगा है?',roti(2,1),[O('आधा',['आधा','एक बटा दो']),X('पूरा',['पूरा','सारा'],'पूरा तब, जब दोनों टुकड़े रंगे हों।',roti(2,1))],'आधी रोटी रंगी है या पूरी?',roti(2,1),'आधा: 1/2।')]},
+  quarter:{name:'One quarter', pre:'half', skip:true, qs:[
+    Q('अब चार बराबर टुकड़े। एक रंगा टुकड़ा कितना हुआ?',roti(4,1),[O('एक चौथाई',['चौथाई','पाव','एक बटा चार','1/4']),X('आधा',['आधा'],'आधा मतलब दो में से एक। यहाँ टुकड़े गिनो: चार हैं।',roti(4,1,'4 में से 1'))],'पहले सारे टुकड़े गिनो।',roti(4,0,'1 · 2 · 3 · 4'),'चार में से एक: 1/4।'),
+    Q('टुकड़े गिनो और बताओ, रंगा हिस्सा कितना है?',roti(4,1,'?'),[O('एक बटा चार',['चौथाई','एक बटा चार','पाव']),X('एक बटा तीन',['तीन','बटा तीन'],'रंगे को छोड़कर तीन बचे, पर कुल टुकड़े चार हैं।',roti(4,1,'कुल 4'))],'नीचे कुल टुकड़े लिखते हैं।',roti(4,1,'कुल 4'),'1/4।')]},
+  three:{name:'Three quarters', pre:'quarter', skip:true, qs:[
+    Q('अब तीन टुकड़े रंगे हैं। यह कितना हुआ?',roti(4,3),[O('तीन बटा चार',['तीन बटा चार','पौना','तीन चौथाई','3/4']),X('एक बटा चार',['एक बटा चार','एक चौथाई'],'एक नहीं, रंगे टुकड़े गिनो।',roti(4,3,'रंगे 3'))],'ऊपर रंगे टुकड़े, नीचे कुल टुकड़े।',roti(4,3,'रंगे ? / कुल 4'),'तीन बटा चार: 3/4।'),
+    Q('रंगे कितने? कुल कितने? पूरा बोलो।',roti(4,3),[O('तीन बटा चार',['तीन बटा चार','पौना','तीन चौथाई']),X('चार बटा तीन',['चार बटा तीन'],'उल्टा हो गया। ऊपर रंगे, नीचे कुल।',roti(4,3,'3 / 4'))],'ऊपर 3 आएगा।',roti(4,3,'3 / ?'),'3/4।')]},
+  compare:{name:'GOAL: which is bigger', pre:'quarter', goal:true, qs:[
+    Q('बड़ा टुकड़ा कौन सा है, एक बटा तीन या एक बटा चार?',two(3,4,'1/3','1/4'),[O('एक बटा तीन',['बटा तीन','तिहाई','पहला','1/3']),X('एक बटा चार',['बटा चार','चौथाई','दूसरा','1/4'],'4 बड़ा अंक है, पर ज़्यादा लोगों में बाँटो तो टुकड़ा छोटा होता है। देखो।',two(3,4,'बड़ा','छोटा'))],'सोचो: तीन दोस्त हों या चार, किसे बड़ा टुकड़ा मिलेगा?',two(3,4,'3 दोस्त','4 दोस्त'),'एक बटा तीन बड़ा है।'),
+    Q('अब बताओ: आधा बड़ा या एक चौथाई?',two(2,4,'1/2','1/4'),[O('आधा',['आधा','पहला','1/2']),X('एक चौथाई',['चौथाई','दूसरा','1/4'],'कम टुकड़े, तो हर टुकड़ा बड़ा।',two(2,4,'बड़ा','छोटा'))],'दोनों रंगे टुकड़े देखो।',two(2,4,'?','?'),'आधा बड़ा है।')]},
+  equal:{name:'Challenge (same goal)', qs:[
+    Q('चुनौती! आधी रोटी और दो चौथाई। कौन ज़्यादा?',same(),[O('दोनों बराबर',['बराबर','सेम','एक जैसे']),X('दो चौथाई',['दो','चौथाई'],'रंगा हिस्सा मिलाकर देखो, उतना ही है।',same()),X('आधा',['आधा'],'रंगा हिस्सा मिलाकर देखो, उतना ही है।',same())],'रंगा हिस्सा कितना बड़ा दिखता है?',same(),'दोनों बराबर: 1/2 = 2/4।')]}}},
+ sci:{ goal:'पत्ता पौधे का खाना कैसे बनाता है', start:'needs', order:['needs','where','air','whole'], stretch:'bubbles', skills:{
+  parts:{name:'Plant parts (prerequisite)', qs:[
+    Q('गोले वाले हिस्से को क्या कहते हैं?',plant([],'leaf'),[O('पत्ता',['पत्ता','पत्ती','लीफ']),X('जड़',['जड़'],'जड़ मिट्टी के अंदर होती है।',plant([],'root'))],'यह हरा और चपटा है।',plant([],'leaf'),'यह पत्ता है।'),
+    Q('मिट्टी के अंदर वाले हिस्से का नाम?',plant([],'root'),[O('जड़',['जड़','रूट']),X('पत्ता',['पत्ता'],'पत्ता ऊपर होता है।',plant([],'leaf'))],'यह पानी खींचती है।',plant(['water'],'root'),'जड़।')]},
+  needs:{name:'What a plant needs', pre:'parts', qs:[
+    Q('पौधे को बढ़ने के लिए क्या चाहिए?',plant(),[O('धूप और पानी',['धूप','पानी','सूरज']),X('सिर्फ़ मिट्टी',['मिट्टी'],'मिट्टी सहारा देती है, पर धूप और पानी भी चाहिए।',plant(['sun','water']))],'एक आसमान से आती है, एक हम गमले में डालते हैं।',plant(['sun']),'धूप और पानी।'),
+    Q('अँधेरे कमरे का पौधा मुरझा गया। उसे क्या नहीं मिला?',plant(['water']),[O('धूप',['धूप','रोशनी','सूरज']),X('पानी',['पानी'],'पानी तो मिल रहा था। कमरे में क्या नहीं था?',plant(['water'],'sun'))],'कमरे में अँधेरा था।',plant(['water'],'sun'),'धूप।')]},
+  where:{name:'Where food is made', pre:'parts', skip:true, qs:[
+    Q('पौधा अपना खाना कहाँ बनाता है?',plant(['sun','water']),[O('पत्ते में',['पत्त','लीफ']),X('जड़ में',['जड़'],'जड़ पानी लाती है। खाना पत्ते की रसोई में बनता है।',plant(['water','food'],'leaf')),X('मिट्टी में',['मिट्टी'],'पौधा मिट्टी नहीं खाता। देखो खाना कहाँ बनता है।',plant(['sun','food'],'leaf'))],'वह हिस्सा हरा और चपटा है।',plant(['sun'],'leaf'),'पत्ते में।'),
+    Q('कौन सा हिस्सा पौधे की रसोई है?',plant(['sun','water']),[O('पत्ता',['पत्त']),X('तना',['तना'],'तना रास्ता है। रसोई पत्ता है।',plant(['sun','food'],'leaf'))],'जहाँ धूप सबसे ज़्यादा पड़ती है।',plant(['sun'],'leaf'),'पत्ता।')]},
+  air:{name:'Gas taken from air', pre:'needs', skip:true, qs:[
+    Q('खाना बनाने के लिए पत्ता हवा से कौन सी गैस लेता है?',plant(['sun','water'],'air'),[O('कार्बन डाइऑक्साइड',['कार्बन','co2']),X('ऑक्सीजन',['ऑक्सीजन','आक्सीजन'],'ऑक्सीजन पौधा बाहर देता है। अंदर कार्बन डाइऑक्साइड लेता है।',plant(['air','o2']))],'वही गैस जो हम साँस में बाहर छोड़ते हैं।',plant(['air'],'air'),'कार्बन डाइऑक्साइड।'),
+    Q('हम जो गैस बाहर छोड़ते हैं, पौधा उसे लेता है। उसका नाम?',plant(['air']),[O('कार्बन डाइऑक्साइड',['कार्बन']),X('ऑक्सीजन',['ऑक्सीजन'],'हम अंदर ऑक्सीजन लेते हैं, बाहर कार्बन डाइऑक्साइड।',plant(['air'],'air'))],'नाम "कार्बन" से शुरू होता है।',plant(['air'],'air'),'कार्बन डाइऑक्साइड।')]},
+  whole:{name:'GOAL: the whole process', pre:'where', goal:true, qs:[
+    Q('अब समझाओ: खाना बनाते समय पत्ता कौन सी गैस बाहर देता है?',plant(['sun','water','air','food'],'o2'),[O('ऑक्सीजन',['ऑक्सीजन','आक्सीजन']),X('कार्बन डाइऑक्साइड',['कार्बन'],'वह तो अंदर गई थी। बाहर ऑक्सीजन आती है।',plant(['sun','water','air','food','o2']))],'वही गैस जिसमें हम साँस लेते हैं।',plant(['air','food'],'o2'),'ऑक्सीजन।'),
+    Q('धूप, पानी और कार्बन डाइऑक्साइड से पत्ता क्या बनाता है?',plant(['sun','water','air']),[O('खाना और ऑक्सीजन',['खाना','ग्लूकोज','भोजन']),X('मिट्टी',['मिट्टी'],'पत्ता मिट्टी नहीं, खाना बनाता है।',plant(['sun','water','air','food','o2']))],'रसोई में क्या बनता है?',plant(['sun','water','air'],'leaf'),'खाना और ऑक्सीजन।')]},
+  bubbles:{name:'Challenge (same goal)', qs:[
+    Q('चुनौती! पानी के पौधे से धूप में ही बुलबुले क्यों निकले?',plant(['sun','water','o2']),[O('धूप में खाना बनता है',['खाना','ऑक्सीजन']),X('पानी गरम हो गया',['गरम'],'बुलबुले ऑक्सीजन के हैं, जो खाना बनते समय निकलती है।',plant(['sun','food','o2']))],'धूप में पत्ता क्या काम करता है?',plant(['sun'],'o2'),'धूप में खाना बनता है, तब ऑक्सीजन निकलती है।')]}}}
+};
+
+/* ---------- the teacher's rules: pick the next slide. Never leaves the goal. ---------- */
+const MOST = 9;
+function startLesson(key){
+  const L=LESSONS[key];
+  return {key,skill:L.start,variant:0,miss:{},seen:{},back:null,streak:0,asked:0,learned:[],done:false,trail:[],feedback:null,tomorrow:null};
+}
+function answer(s,opt){
+  decide(s,opt);
+  if(!s.done && s.asked>=MOST){ s.done=true; s.tomorrow=LESSONS[s.key].skills[s.skill].name; s.trail.push({cls:'end',skill:'Lesson ends',said:'',why:'Time limit reached. Continues tomorrow.'}); }
+  return s;
+}
+function decide(s,opt){
+  const L=LESSONS[s.key], skill=L.skills[s.skill], q=skill.qs[s.variant%skill.qs.length];
+  const log=(cls,why)=>s.trail.push({cls,skill:skill.name,said:opt.label,why});
+  const go=(id,variant=0)=>{s.skill=id;s.variant=variant};
+  const finish=(why,stuck)=>{s.done=true;s.tomorrow=stuck?skill.name:null;s.trail.push({cls:'end',skill:'Lesson ends',said:'',why})};
+  s.asked++;
+  if(opt.type==='other'){ s.asked--; s.feedback={kind:'hint',say:'अच्छी बात! वह बाद में। पहले यह सवाल पूरा करें।',pic:q.pic}; log('x','Off the goal or unclear → gently bring back. Nothing marked wrong.'); return s; }
+  if(opt.type==='ok'){
+    const first=!s.miss[s.skill]; s.streak=first?s.streak+1:0;
+    if(!s.learned.includes(s.skill)) s.learned.push(s.skill);
+    s.feedback={kind:'good',say:first?'शाबाश! बिल्कुल सही।':'हाँ, अब सही। अच्छी कोशिश!',pic:q.pic};
+    if(s.back){ log('ok',`Prerequisite understood → back to “${L.skills[s.back].name}”.`); go(s.back,1); s.back=null; s.miss[s.skill]=0; return s; }
+    if(s.skill===L.stretch){ log('ok','Challenge solved.'); finish('Goal reached, with the challenge.'); return s; }
+    const i=L.order.indexOf(s.skill); let next=L.order[i+1];
+    if(!next){ if(s.streak>=2){ log('ok','Goal reached quickly → one harder question on the same goal.'); go(L.stretch); } else { log('ok','Goal reached.'); finish('Goal reached. No extra topics.'); } return s; }
+    if(s.streak>=2 && L.skills[next].skip){ const after=L.order[i+2]; log('ok',`${s.streak} first-try answers → skip “${L.skills[next].name}”.`); go(after); }
+    else { log('ok','Correct → next step toward the goal.'); go(next); }
+  } else {
+    s.streak=0; const n=s.miss[s.skill]=(s.miss[s.skill]||0)+1;
+    const kind=opt.type==='idk'?'hint':'fix';
+    if(n===1){ s.feedback={kind,say:opt.type==='idk'?'कोई बात नहीं। एक इशारा: '+q.hint:opt.say,pic:opt.type==='idk'?q.hintPic:opt.pic};
+      s.variant++; log('x',opt.type==='idk'?'Does not know → hint and picture, same step again.':'This particular mistake → its own picture, same step asked another way.'); }
+    else if(skill.pre && !s.back && !s.seen[skill.pre]){ s.seen[skill.pre]=1; s.back=s.skill; s.miss[skill.pre]=0;
+      s.feedback={kind:'hint',say:'चलो पहले एक आसान चीज़ पक्की करते हैं।',pic:q.hintPic};
+      log('pre',`Missed twice → teach the prerequisite “${L.skills[skill.pre].name}” (one level only).`); go(skill.pre); }
+    else { s.feedback={kind:'fix',say:'देखो, जवाब है: '+q.show+' आज इतना काफ़ी है, कल फिर करेंगे।',pic:q.hintPic};
+      log('x','Still stuck → show the answer, stop kindly, tell the teacher.'); finish('No deeper digging. Repeats tomorrow; teacher is told.',true); return s; }
+  }
+  return s;
+}
+/* Scripted children, for playing the demo without touching it. */
+const SCRIPTS={ struggling:['ok','x','x','ok','ok','idk','ok','x','ok'], bright:['ok','ok','ok','ok','ok','ok'] };
+const pick=(s,type)=>{const k=LESSONS[s.key].skills[s.skill],q=k.qs[s.variant%k.qs.length];return q.opts.find(o=>o.type===type)||q.opts.find(o=>o.type==='x')||IDK};
+
+/* ---------- screen helpers ---------- */
+const $=id=>document.getElementById(id);
+const ICON={phone:'<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+ end:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',mic:'<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'};
+const round=(cls,icon,act,label)=>`<button class="round ${cls}" data-act="${act}" aria-label="${label}">${ICON[icon]}</button>`;
+let tab='parent', sound=false, timer=0, rec=null, heard='', parentView='ring', lesson=null, teach=0, last=null, auto=null;
+function say(text){ const p=$('phone'); if(!sound){return} speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='hi-IN'; u.rate=.95; p.classList.add('speaking'); u.onend=u.onerror=()=>p.classList.remove('speaking'); speechSynthesis.speak(u); }
+function stop(){ clearTimeout(timer); speechSynthesis.cancel(); if(rec){rec.onend=null;rec.abort();rec=null} }
+function listen(done){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){heard='इस ब्राउज़र में माइक नहीं। नीचे से चुनें।';return render()}
+  stop(); rec=new R(); rec.lang='hi-IN';
+  rec.onresult=e=>{const t=e.results[0][0].transcript;rec.onend=null;rec=null;heard=`“${t}”`;done(t.toLowerCase())};
+  rec.onerror=()=>{heard='सुनाई नहीं दिया। फिर से दबाइए या नीचे से चुनें।'}; rec.onend=()=>{rec=null;render()};
+  rec.start(); $('phone').classList.add('listening'); document.querySelector('.blue')?.classList.add('on');
+}
+
+/* ---------- parent: an in-app call that talks like a teacher ---------- */
+const days=n=>svg(['सोम','मंगल','बुध','गुरु','शुक्र','शनि'].map((d,i)=>`<circle class="grow" style="animation-delay:${i*.1}s" cx="${28+i*49}" cy="80" r="22" fill="${i<n?'#FFC93C':'#E5E5EA'}"/>${i<n?txt(28+i*49,88,'✓',22):''}${txt(28+i*49,130,d,13,'#6E6E73')}`).join(''),`${n} of 6 days studied`,'0 0 300 160');
+function stairs(done,stuck){
+  const names=['शुरू','आधे रास्ते','पास','मंज़िल'];
+  return svg(names.map((n,i)=>`<rect class="grow" style="animation-delay:${i*.12}s" x="${12+i*72}" y="${150-i*34}" width="62" height="${40+i*34}" rx="12" fill="${i<done?'#30C463':i===done?(stuck?'#FF9F0A':'#FFD60A'):'#E5E5EA'}"/>${txt(43+i*72,208,n,12,'#6E6E73')}`).join('')+`<circle class="grow" cx="${43+Math.min(done,3)*72}" cy="${126-Math.min(done,3)*34}" r="17" fill="#AF52DE"/>`+txt(43+Math.min(done,3)*72,132-Math.min(done,3)*34,'R',16,'#fff'),'steps toward the goal');
+}
+function report(){
+  if(last) return last;
+  return {key:'math',done:3,stuck:true,hard:'compare',days:5,real:false};
+}
+function parentContent(v){
+  const r=report(), L=LESSONS[r.key], topic=r.key==='math'?'भिन्न':'पत्ते का खाना';
+  const hardPic=r.key==='math'?two(3,4,'1/3 बड़ा','1/4 छोटा'):plant(['sun','water','air','food','o2'],'o2');
+  const hardSay=r.key==='math'?'उसे अभी लगता है कि चार, तीन से बड़ा है, इसलिए चौथाई भी बड़ी होगी। रोटी से समझाएँगे।':'पत्ता कौन सी गैस लेता है और कौन सी देता है, इसमें थोड़ी उलझन है।';
+  return {
+    hello:{pic:null,say:'नमस्ते जी! मैं रिले, रिया की पढ़ाई की साथी। पूछिए, रिया के बारे में क्या जानना चाहेंगे?'},
+    today:{pic:stairs(r.done,r.stuck),say:r.stuck?`आज रिया ने ${topic} पर अच्छी मेहनत की। वह मंज़िल के करीब है, बस एक बात पक्की करनी है।`:`बहुत अच्छी खबर! आज रिया ने ${topic} समझ लिया।`},
+    hard:{pic:r.stuck?hardPic:stairs(4,false),say:r.stuck?hardSay:'आज कोई बड़ी दिक्कत नहीं हुई। उसने ध्यान से पढ़ा।'},
+    week:{pic:days(r.days),say:`इस हफ्ते रिया ने छह में से ${r.days} दिन पढ़ाई की। यह आदत बनाए रखिए।`},
+    help:{pic:r.key==='math'?roti(4,1,'?'):plant(['sun'],'leaf'),say:r.key==='math'?'रात को रोटी के चार टुकड़े कीजिए और पूछिए: एक टुकड़ा कितना हुआ? सही हो या गलत, उसकी कोशिश की तारीफ़ कीजिए।':'किसी पत्ते को दिखाकर पूछिए: इसकी रसोई में क्या-क्या आता है? फिर शाबाशी दीजिए।'},
+    bye:{pic:null,say:'धन्यवाद जी। आपका साथ रिया के लिए बहुत ज़रूरी है। नमस्ते!'}
+  }[v];
+}
+const PARENT=[['today','आज कैसी रही?',['आज','कैसी','कैसा','कैसे','how']],['hard','कहाँ दिक्कत है?',['दिक्कत','मुश्किल','कमज़ोर']],['week','पूरा हफ्ता',['हफ्ता','हफ़्ता','हफ्ते','सप्ताह']],['help','मैं क्या करूँ?',['मदद','क्या करूँ','क्या करूं']],['bye','बात खत्म',['बंद','खत्म','बस','अलविदा']]];
+function showParent(v){ stop(); parentView=v; heard=''; render(); if(v!=='ring') say(parentContent(v).say); }
+function parentHeard(t){
+  if(['वापस','पीछे'].some(w=>t.includes(w))) return showParent('hello');
+  const hit=PARENT.find(([, ,keys])=>keys.some(k=>t.includes(k)));
+  if(hit) return showParent(hit[0]);
+  heard=`“${t}” — माफ़ कीजिए जी, ज़रा दोबारा पूछिए।`; render();
+}
+function drawParent(){
+  if(parentView==='ring') return `<div class="top"></div><div class="body"><div class="who">रिया की पढ़ाई</div><div class="title">रिले</div><div class="halo"></div><p class="line">आपके लिए कॉल</p></div><div class="bar">${round('red','end','decline','Decline')}${round('green','phone','answer','Answer')}</div>`;
+  const c=parentContent(parentView), end=parentView==='bye';
+  const back=!['hello','bye'].includes(parentView)?'<button class="back" data-act="home">‹ वापस</button>':'<span></span>';
+  return `<div class="top">${back}<div class="who">रिले · कॉल</div><span></span></div>
+  <div class="body">${c.pic?`<div class="card">${c.pic}</div><div class="halo small"></div>`:'<div class="halo"></div>'}<p class="line">${c.say}</p></div>
+  <div class="heard">${heard}</div>
+  ${end?`<div class="bar">${round('green','phone','answer','Call again')}</div>`:`<div class="chips">${PARENT.map(([id,label])=>`<button data-say="${id}">${label}</button>`).join('')}</div><div class="bar">${round('blue','mic','pmic','Speak')}${round('red','end','bye','End call')}</div>`}`;
+}
+
+/* ---------- child lesson ---------- */
+function current(){const k=LESSONS[lesson.key].skills[lesson.skill];return k.qs[lesson.variant%k.qs.length]}
+function give(opt){
+  stop(); heard=''; answer(lesson,opt); const L=LESSONS[lesson.key];
+  if(lesson.done){ const reached=lesson.learned.filter(x=>L.order.includes(x)).length; last={key:lesson.key,done:lesson.tomorrow?Math.min(reached,3):4,stuck:!!lesson.tomorrow,days:6}; }
+  render(); say(lesson.feedback.say);
+  timer=setTimeout(()=>{ lesson.feedback=null; render(); if(!lesson.done){say(current().say); if(auto) timer=setTimeout(step,sound?6000:2200);} }, sound?6500:2600);
+}
+function step(){ if(!auto||lesson.done) return; const t=SCRIPTS[auto][lesson.asked]||'ok'; give(pick(lesson,t)); }
+function childHeard(t){
+  const q=current(), score=o=>Math.max(0,...(o.keys||[]).filter(k=>k.length<3?` ${t} `.includes(` ${k.toLowerCase()} `):t.includes(k.toLowerCase())).map(k=>k.length));
+  const best=[...q.opts].sort((a,b)=>score(b)-score(a))[0];
+  give(score(best)?best:{label:t,type:'other'});
+}
+function drawChild(){
+  const L=LESSONS[lesson.key], f=lesson.feedback, q=current();
+  const dots=`<div class="dots">${L.order.map(id=>`<i class="${lesson.learned.includes(id)?'on':id===lesson.skill?'now':''}"></i>`).join('')}</div>`;
+  const top=`<div class="top"><button class="back" data-act="restart">‹ वापस</button><div class="who">${L.goal}</div><span></span></div>${dots}`;
+  if(f) return `${top}<div class="body"><div class="card ${f.kind}">${f.pic}</div><div class="halo small"></div><p class="line">${f.say}</p></div>`;
+  if(lesson.done) return `${top}<div class="body"><div class="halo"></div><div class="title">${lesson.tomorrow?'आज अच्छी कोशिश!':'शाबाश! 🌟'}</div><p class="line">${lesson.tomorrow?'कल हम यहीं से आगे बढ़ेंगे।':'आज का लक्ष्य पूरा हुआ।'}</p></div><div class="bar">${round('green','phone','restart','Start again')}</div>`;
+  return `${top}<div class="body"><div class="card">${q.pic}</div><div class="halo small"></div><p class="line">${q.say}</p></div><div class="heard">${heard}</div>
+  <div class="chips">${q.opts.map((o,i)=>`<button data-opt="${i}">“${o.label}”</button>`).join('')}</div><div class="bar">${round('blue','mic','cmic','Speak')}</div>`;
+}
+
+/* ---------- teacher ---------- */
+function drawTeacher(){
+  const back=teach?'<button class="back" data-act="tback">‹ वापस</button>':'<span></span>';
+  const screens=[
+    `<div class="title">कौन सी कक्षा?</div><button class="big" data-act="tnext">7B · Science</button><button class="big" data-act="tnext">7A · Science</button>`,
+    `<div class="title">आज क्या पढ़ाया?</div><div class="halo"></div><p class="line">लाल बटन दबाकर बोलिए।</p>`,
+    `<div class="title">रिकॉर्ड हो रहा है</div><div class="halo"></div><p class="line">“आज पढ़ाया कि पत्ता खाना कैसे बनाता है।”</p>`,
+    `<div class="title">हो गया ✓</div><p class="line">आज शाम बच्चों का पाठ इसी पर होगा।</p><button class="big" data-act="tre">दोबारा रिकॉर्ड करें</button>`];
+  const bar=teach===1||teach===2?`<div class="bar">${round('red',teach===1?'mic':'end','tnext',teach===1?'Record':'Stop')}</div>`:'';
+  return `<div class="top">${back}<div class="who">Sharma Ma’am</div><span></span></div><div class="body">${screens[teach]}</div>${bar}`;
+}
+
+/* ---------- side panel: for judges ---------- */
+function drawSide(){
+  if(tab==='parent') return `<h2>Parent call</h2><p>Answer, then tap a question or press the blue button and speak Hindi. <b>‹ वापस</b> returns to the first question; red ends the call.</p><br><p>The pictures follow the last child lesson you played here. Before that they show sample data.</p>`;
+  if(tab==='teacher') return `<h2>Teacher</h2><p>Class, record, stop. A mock-up: nothing is recorded.</p>`;
+  const L=LESSONS[tab];
+  return `<h2>Why this slide?</h2><div class="row"><button class="dark" data-auto="struggling">▶ Child who struggles</button><button class="dark" data-auto="bright">▶ Bright child</button><button data-act="restart">I will answer</button></div>
+  <p style="margin-bottom:10px">Goal: <b>${L.goal}</b><br>Rules: right → next · 2 first-try answers → skip an easy step · first miss → picture for that mistake · second miss → one prerequisite, then back · still stuck → stop kindly · at most ${MOST} answers.</p>
+  <ul>${lesson.trail.map(t=>`<li class="${t.cls}"><b>${t.skill}${t.said?` · said “${t.said}”`:''}</b><span>${t.why}</span></li>`).reverse().join('')||'<li><span>Answer a question to see the choice.</span></li>'}</ul>`;
+}
+function render(){
+  const p=$('phone'); p.classList.remove('listening');
+  p.innerHTML = tab==='parent'?drawParent():tab==='teacher'?drawTeacher():drawChild();
+  $('side').innerHTML=drawSide();
+  document.querySelectorAll('nav [data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
+}
+function open(t){ stop(); tab=t; heard=''; auto=null; parentView='ring'; teach=0; if(LESSONS[t]) lesson=startLesson(t); render(); }
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
+  if(d.tab) return open(d.tab);
+  if(b.id==='sound'){sound=!sound;b.textContent=`Sound: ${sound?'on':'off'}`;if(!sound)speechSynthesis.cancel();return}
+  if(d.say) return showParent(d.say);
+  if(d.opt!==undefined){auto=null;return give(current().opts[+d.opt])}
+  if(d.auto){stop();lesson=startLesson(tab);auto=d.auto;render();say(current().say);timer=setTimeout(step,sound?5000:1800);return}
+  ({answer:()=>showParent('hello'),home:()=>showParent('hello'),decline:()=>showParent('ring'),bye:()=>showParent('bye'),
+    pmic:()=>listen(parentHeard),cmic:()=>{auto=null;listen(childHeard)},restart:()=>open(tab),
+    tnext:()=>{teach++;render()},tback:()=>{teach=Math.max(0,teach-1);render()},tre:()=>{teach=1;render()}})[d.act]?.();
+});
+open('parent');
+</script>
+</body></html>

@@ -17,6 +17,15 @@ SECTION_KEYWORDS = {
     "8.2": ["divide", "division", "bhaag", "reciprocal"],
     "8.3": ["word problem", "word problems", "sawaal"],
 }
+# The same topics as speech recognition writes them in Hindi.
+for _number, _words in {
+    "10.2.1": ["पत्तियां", "पत्तियाँ", "लीव्स", "लीफ"], "10.2.2": ["एयर", "वायु"],
+    "10.2.3": ["फोटोसिंथेसिस", "फ़ोटोसिंथेसिस", "फोटो सिंथेसिस", "प्रकाश संश्लेषण", "इक्वेशन"],
+    "10.2.4": ["स्टोमेटा", "रंध्र"], "10.3.1": ["ज़ाइलम", "जाइलम", "खनिज"], "10.3.2": ["फ्लोएम", "फ्लोयम"],
+    "10.4": ["श्वसन", "रेस्पिरेशन"], "8.1": ["गुणा", "मल्टीप्लिकेशन", "मल्टीप्लाई"], "8.2": ["डिवीजन", "डिवीज़न", "भाग देना", "भिन्न का भाग"],
+    "8.3": ["इबारती", "वर्ड प्रॉब्लम"],
+}.items():
+    SECTION_KEYWORDS[_number] += _words
 ACTIVITY_KEYWORDS = {
     "10.1": ["three pots", "teen gamle", "grow test"],
     "10.2": ["starch test", "iodine"],

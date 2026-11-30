@@ -6,5 +6,7 @@ import './styles/teacher.css'
 import './styles/parent.css'
 import './styles/student.css'
 import './styles/demo.css'
+import './styles/app.css'
+import './styles/relay.css'
 
 createRoot(document.getElementById('root')!).render(<ErrorBoundary><App /></ErrorBoundary>)

@@ -42,7 +42,7 @@ export default function DemoDrawer() {
           </label>
           <button className="drawer-reset" disabled={busy} onClick={() => act('/demo/reset')}>Reset demo</button>
           {error && <div className="error-line" role="alert">{error}</div>}
-          <nav><Link to="/" onClick={() => setOpen(false)}>Home</Link><Link to="/demo" onClick={() => setOpen(false)}>Guided demo</Link></nav>
+          <nav><Link to="/classic" onClick={() => setOpen(false)}>Home</Link><Link to="/demo" onClick={() => setOpen(false)}>Guided demo</Link></nav>
         </aside>
       )}
     </>

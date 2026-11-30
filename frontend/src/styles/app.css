@@ -1,0 +1,51 @@
+/* Voice app: a dark, quiet screen where the glowing orb is the only control. */
+.va { --glow: #7C6CFF; width: 100%; max-width: 430px; height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; color: #EEF2FF; background: radial-gradient(120% 70% at 50% 45%, #1E2358 0%, #0B0E24 60%, #05060F 100%); font-family: var(--head); overflow: hidden; }
+.va-listening { --glow: #2EE6A6; }
+.va-no-mic { --glow: #FF7A6B; }
+.va header { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; padding: 16px; }
+.va-place { text-align: center; font-size: 15px; font-weight: 700; opacity: .65; }
+.va-back { width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: inherit; font-size: 28px; line-height: 1; }
+.va-avatar { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px; background: linear-gradient(135deg, #7C6CFF, #2EE6A6); color: #05060F; }
+.va main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 8px 22px 28px; }
+.va main > * { flex-shrink: 0; }
+.va-card { width: 100%; border-radius: 28px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 0 40px rgba(124,108,255,.35); animation: va-in .5s ease-out; }
+.va-card .sc { max-height: 30dvh; }
+.va-week { padding: 18px 10px; background: rgba(255,255,255,.06); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.va-week ol { display: flex; justify-content: space-around; width: 100%; list-style: none; margin: 0; padding: 0; }
+.va-week li { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.va-week li span { width: 46px; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; font-size: 22px; border: 1px solid rgba(255,255,255,.2); }
+.va-week li.done span { background: rgba(46,230,166,.22); border-color: #2EE6A6; box-shadow: 0 0 16px rgba(46,230,166,.6); }
+.va-week li.today span { border-color: #FFC93C; }
+.va-week small { font-size: 11px; opacity: .65; }
+.va-week b { font-size: 54px; line-height: 1; margin-top: 8px; }
+.va-orb { position: relative; width: 190px; height: 190px; border: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.va-card ~ .va-orb { width: 130px; height: 130px; }
+.va-orb i { position: absolute; inset: 14%; border-radius: 50%; border: 2px solid var(--glow); opacity: 0; }
+.va-orb span { position: relative; width: 62%; height: 62%; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, var(--glow) 35%, #14163A 100%); box-shadow: 0 0 50px var(--glow), inset 0 0 30px rgba(255,255,255,.25); text-shadow: 0 1px 8px #05060F; animation: va-breathe 4s ease-in-out infinite; }
+.va-speaking .va-orb span { animation: va-breathe .9s ease-in-out infinite; }
+.va-speaking .va-orb i, .va-listening .va-orb i { animation: va-ripple 2.4s ease-out infinite; }
+.va-orb i:nth-child(2) { animation-delay: .8s !important; }
+.va-orb i:nth-child(3) { animation-delay: 1.6s !important; }
+.va-status { font-size: 14px; font-weight: 600; color: var(--glow); text-align: center; min-height: 20px; }
+.va-say { margin: 0; font-size: 20px; line-height: 1.5; text-align: center; max-width: 340px; }
+.va-error { margin: 0; font-size: 13px; color: #FFB4A9; text-align: center; }
+.va-fallback { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.va-fallback button { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: inherit; font-family: inherit; font-size: 14px; }
+.va-fallback input { min-height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: inherit; padding: 0 16px; }
+
+/* The lesson deck wears the same night look. */
+.screen.s.deck { background: radial-gradient(120% 70% at 50% 40%, #1E2358 0%, #0B0E24 62%, #05060F 100%); color: #EEF2FF; }
+.screen.s.deck.right { background: radial-gradient(120% 70% at 50% 40%, #0F4A3C 0%, #08201F 62%, #05060F 100%); }
+.screen.s.deck.fix { background: radial-gradient(120% 70% at 50% 40%, #4A1F3A 0%, #1C0D1F 62%, #05060F 100%); }
+.screen.s.deck.hint, .screen.s.deck.english { background: radial-gradient(120% 70% at 50% 40%, #4A3A12 0%, #1F180A 62%, #05060F 100%); }
+.deck .deck-picture { border: 1px solid rgba(255,255,255,.25); box-shadow: 0 0 40px rgba(124,108,255,.4); }
+.deck .deck-mic { background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #7C6CFF 38%, #14163A 100%); border: 0; box-shadow: 0 0 40px #7C6CFF; color: #FFFFFF; }
+.deck .deck-mic.listening { background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #2EE6A6 38%, #0B3329 100%); box-shadow: 0 0 46px #2EE6A6; }
+.deck .deck-replay, .deck .s-pause { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); color: #EEF2FF; box-shadow: none; }
+.deck .deck-words b, .deck .deck-choices button, .deck .deck-demo table, .deck .s-count { color: #1E2A3A; }
+.deck .deck-demo { border-top-color: rgba(255,255,255,.3); }
+.deck .deck-demo .voice-sample, .deck .voice-type button { color: #1E2A3A; }
+@keyframes va-breathe { 50% { transform: scale(1.07); } }
+@keyframes va-ripple { from { transform: scale(.8); opacity: .8; } to { transform: scale(1.45); opacity: 0; } }
+@keyframes va-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .va-orb *, .va-card { animation: none !important; } }

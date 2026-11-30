@@ -79,6 +79,22 @@ export interface RunLeg {
   question: { concept_id: string; kind: string; rung: number; number: number; type: string; q: string; options: string[] | null } | null
   asked: number; max: number; batons: number; label: string | null; sample: string
   last: { correct: boolean; answer: string; story: string | null; say_english: string | null; concept_id: string } | null
+  pick: { options: number; top: Pick[] } | null
+}
+export interface Pick {
+  concept_id: string; rung: number; skill: number; difficulty: number; p: number
+  fit: number; mistake: number; due: number; seen: number; score: number
+}
+export interface Picture {
+  parts: string[]; mystery?: string[]; focus?: string[]; flows?: string[]; night?: boolean
+  zoom?: 'blank' | 'chlorophyll' | 'stomata'
+}
+export type Purpose = 'ask' | 'correct' | 'fix' | 'hint' | 'say_english' | 'reward'
+export interface Frame { purpose: Purpose; scene: Picture; text: string; lang: 'hi-IN' | 'en-IN'; caption: string }
+export interface Slide {
+  id: string; concept_id: string | null; purpose: Purpose; frames: Frame[]
+  listen: { lang: 'hi-IN' | 'en-IN' } | null; choices: string[] | null; hint: Frame | null
+  words: string[]; advance: boolean; progress: { done: number; total: number } | null
 }
 export interface RunResult {
   batons: number; title: string; streak: number; percentile: number
@@ -89,4 +105,5 @@ export interface RunResult {
 export interface Session {
   first_name: string; section: string; mode: string; state: 'not_started' | 'leg1' | 'leg2' | 'leg3' | 'done'
   day_id: number; paused: boolean; call: CallView | null; homework: HomeworkLeg | null; run: RunLeg | null; result: RunResult | null
+  slide: Slide | null
 }

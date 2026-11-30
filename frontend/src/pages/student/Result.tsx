@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Leaf } from '../../components/Icons'
+import { homePath } from '../../lib/demoFlag'
 import type { Session } from '../../lib/types'
 
 export default function Result({ session, studentId }: { session: Session; studentId: string }) {
@@ -10,7 +11,7 @@ export default function Result({ session, studentId }: { session: Session; stude
       <header className="s-result-head">
         <div className="s-mono">RELAY RUN · MON 30 NOV</div>
         <h1>Race finished!</h1>
-        <button onClick={() => navigate(`/student/${studentId}`)}>Home</button>
+        <button onClick={() => navigate(homePath(studentId))}>Home</button>
       </header>
       <main style={{ gap: 14, padding: '10px 20px 20px' }}>
         <div className="s-race">

@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { homePath } from '../../lib/demoFlag'
 import { useAction } from '../../lib/live'
 import { stopSpeaking } from '../../lib/speech'
 
@@ -9,7 +10,7 @@ export function PauseButton({ dayId, studentId }: { dayId: number; studentId: st
     <button className="s-pause" onClick={async () => {
       stopSpeaking()
       await act(`/session/${dayId}/pause`)
-      navigate(`/student/${studentId}`)
+      navigate(homePath(studentId))
     }}>Pause</button>
   )
 }

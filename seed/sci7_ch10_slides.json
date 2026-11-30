@@ -1,0 +1,56 @@
+{
+  "note": "One plant picture per concept: ask (nothing given away), hint, reveal. Parts are drawn by frontend/src/components/deck/Scene.tsx.",
+  "default": {"parts": ["soil", "root", "stem", "leaf", "sun"]},
+  "concepts": {
+    "sci7.ch10.c1": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf"], "mystery": ["sky", "ground"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf", "sun"], "mystery": ["ground"], "focus": ["sun"]},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "sun", "water"], "focus": ["sun", "water"], "flows": ["light", "water_in"]}
+    },
+    "sci7.ch10.c2": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf"], "mystery": ["leaf", "ground"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf", "sun"], "focus": ["leaf"]},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "sun", "glucose"], "focus": ["leaf", "glucose"], "flows": ["light"]}
+    },
+    "sci7.ch10.c3": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf"], "mystery": ["leaf"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf"], "focus": ["leaf"], "zoom": "blank"},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "sun"], "focus": ["leaf"], "flows": ["light"], "zoom": "chlorophyll"}
+    },
+    "sci7.ch10.c4": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf"], "mystery": ["air_in"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf", "person"], "mystery": ["air_in"], "flows": ["breath"]},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "co2"], "focus": ["co2"], "flows": ["co2_in"]}
+    },
+    "sci7.ch10.c5": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf", "sun"], "mystery": ["air_out"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf", "sun", "bubbles"], "mystery": ["air_out"], "focus": ["bubbles"]},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "sun", "o2"], "focus": ["o2"], "flows": ["light", "o2_out"]}
+    },
+    "sci7.ch10.c6": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf", "sun"], "mystery": ["air_in", "ground", "air_out"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf", "sun", "co2", "water"], "mystery": ["air_out"], "flows": ["co2_in", "water_in"]},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "sun", "co2", "water", "o2", "glucose"], "focus": ["leaf"], "flows": ["light", "co2_in", "water_in", "o2_out"]}
+    },
+    "sci7.ch10.c7": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf"], "mystery": ["pores"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf"], "focus": ["leaf"], "zoom": "blank"},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "co2", "o2"], "flows": ["co2_in", "o2_out"], "zoom": "stomata"}
+    },
+    "sci7.ch10.c8": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf", "water"], "mystery": ["stem"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf", "water", "red_ink"], "focus": ["stem"]},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "water", "xylem"], "focus": ["xylem"], "flows": ["water_in", "water_up"]}
+    },
+    "sci7.ch10.c9": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf", "potato"], "mystery": ["stem"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf", "potato", "glucose"], "focus": ["stem"]},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "potato", "glucose", "phloem"], "focus": ["phloem", "potato"], "flows": ["food_down"]}
+    },
+    "sci7.ch10.c10": {
+      "ask": {"parts": ["soil", "root", "stem", "leaf"], "mystery": ["air_in", "air_out"]},
+      "hint": {"parts": ["soil", "root", "stem", "leaf", "glucose"], "mystery": ["air_in"], "focus": ["glucose"], "night": true},
+      "reveal": {"parts": ["soil", "root", "stem", "leaf", "glucose", "o2", "co2", "energy"], "focus": ["energy"], "flows": ["o2_in", "co2_out"], "night": true}
+    }
+  }
+}

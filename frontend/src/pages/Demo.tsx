@@ -72,7 +72,7 @@ export default function Demo() {
     <div className="demo">
       <header className="demo-head">
         <div className="demo-wrap demo-top">
-          <div className="demo-brand"><Link to="/">Relay</Link><span>What's taught in class, carried home.</span></div>
+          <div className="demo-brand"><Link to="/classic">Relay</Link><span>What's taught in class, carried home.</span></div>
           <div className="demo-controls">
             <ModeBadge />
             <span className="demo-clock">{clockLabel(data.clock)}</span>

@@ -119,3 +119,44 @@ a.s-cta:hover { color: #1E2A3A; }
 .s-badge { flex: none; width: 54px; height: 54px; border-radius: 27px; background: #2BB673; border: 3px solid #1E2A3A; display: flex; align-items: center; justify-content: center; }
 .s-revisit { display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
 .s-revisit h2 { font-size: 17px; }
+
+/* Voice-first slide deck */
+.deck > main { gap: 10px; padding: 4px 16px 16px; align-items: stretch; }
+.deck.right { background: #D8F6E6; }
+.deck.fix { background: #FFE3DE; }
+.deck.hint, .deck.english { background: #FFF0C2; }
+.deck-picture { position: relative; border: 3px solid #1E2A3A; border-radius: 22px; box-shadow: 5px 5px 0 #1E2A3A; overflow: hidden; animation: deck-in .35s ease-out; }
+.sc { display: block; width: 100%; height: auto; max-height: 48dvh; background: #DDF1FF; }
+.sc.night { background: #2C3A5C; }
+.sc-flow { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 8 8; animation: sc-march .8s linear infinite; }
+.sc-ring { fill: none; stroke: #FF6B5B; stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: sc-pulse 1.2s ease-in-out infinite; }
+.sc-float { animation: sc-float 2.4s ease-in-out infinite; }
+.sc-pop { transform-box: fill-box; transform-origin: center; animation: sc-pop .5s ease-out; }
+.sc-sun { transform-box: fill-box; transform-origin: center; animation: sc-pulse 3s ease-in-out infinite; }
+.deck-badge { position: absolute; right: 10px; bottom: 10px; width: 56px; height: 56px; border-radius: 28px; background: #2BB673; border: 3px solid #1E2A3A; display: flex; align-items: center; justify-content: center; font-family: var(--head); font-weight: 800; font-size: 30px; animation: sc-pop .5s ease-out; }
+.deck-caption { font-family: var(--head); font-weight: 700; font-size: 18px; line-height: 1.3; text-align: center; margin: 0; }
+.deck-words { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.deck-words b { font-size: 13px; font-weight: 600; background: #FFFFFF; border: 2px solid #1E2A3A; border-radius: 10px; padding: 1px 8px; }
+.deck-start { margin-top: auto; }
+.deck-voice { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.deck-controls { display: flex; align-items: center; gap: 18px; padding-right: 74px; }
+.deck-replay { width: 56px; height: 56px; border-radius: 28px; background: #FFC93C; border: 3px solid #1E2A3A; display: flex; align-items: center; justify-content: center; }
+.deck-mic { width: 96px; height: 96px; border-radius: 48px; background: #FF6B5B; border: 4px solid #1E2A3A; box-shadow: 5px 5px 0 #1E2A3A; display: flex; align-items: center; justify-content: center; }
+.deck-mic.listening { animation: pulse 1.1s ease-in-out infinite; }
+.deck-mic:disabled { opacity: .5; }
+.deck-status { min-height: 22px; font-weight: 600; font-size: 15px; text-align: center; }
+.deck-choices { display: grid; gap: 8px; width: 100%; }
+.deck-choices button { display: flex; align-items: center; gap: 12px; min-height: 52px; background: #FFFFFF; border: 3px solid #1E2A3A; border-radius: 16px; padding: 4px 12px; font-family: var(--head); font-weight: 700; font-size: 16px; text-align: left; }
+.deck-choices button span { flex: none; width: 30px; height: 30px; border-radius: 15px; background: #FFC93C; border: 2.5px solid #1E2A3A; display: flex; align-items: center; justify-content: center; }
+.deck-demo { border-top: 2px dashed #1E2A3A; padding-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.deck-demo .voice-sample { border: 2.5px solid #1E2A3A; border-radius: 14px; background: #FFFFFF; }
+.deck-demo table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; background: #FFFFFF; text-align: center; }
+.deck-demo caption { font-weight: 600; padding-bottom: 4px; }
+.deck-demo th, .deck-demo td { border: 1px solid #CFC3A6; padding: 2px; }
+.deck-demo tbody tr:first-child { background: #D8F6E6; font-weight: 700; }
+@keyframes deck-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes sc-march { to { stroke-dashoffset: -16; } }
+@keyframes sc-pulse { 50% { transform: scale(1.12); } }
+@keyframes sc-float { 50% { transform: translateY(-4px); } }
+@keyframes sc-pop { from { transform: scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sc *, .deck-picture, .deck-badge, .deck-mic.listening { animation: none !important; } }

@@ -24,6 +24,11 @@ export default function Home() {
           <small>Recommended · about 4 minutes · no mic or keys needed</small>
         </Link>
 
+        <Link className="home-demo" to="/relay">
+          <span>Relay voice app</span>
+          <small>Parent call, child lesson and teacher recording</small>
+        </Link>
+
         <h2>Or explore as one person</h2>
         <section className="home-card">
           <h3>Teacher</h3>
@@ -84,7 +89,7 @@ export function TeacherChooser() {
             <Link to="/teacher/verma">Mr Verma · Maths (log only)</Link>
           </div>
         </section>
-        <footer><Link to="/">← Home</Link></footer>
+        <footer><Link to="/classic">← Home</Link></footer>
       </main>
     </div>
   )

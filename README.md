@@ -62,7 +62,7 @@ Relay speaks with the browser's `speechSynthesis`. Hindi voice quality depends o
 | Stories | Authored Hinglish stories | Claude retells them around the child's answer |
 | Voice out | Browser voice | Sarvam voice, if its key is set |
 
-Any API error, timeout or unusable reply falls back to the keyless path, so a session never gets stuck. The guided demo's scripted actions always use the keyless path, so it stays fast and repeatable. Sarvam is used for text-to-speech only; speech recognition is always the browser's.
+Any API error, timeout or unusable reply falls back to the keyless path, so a session never gets stuck. The guided demo's scripted actions always use the keyless path, so it stays fast and repeatable. Sarvam is used for text-to-speech only; speech recognition is always the browser's. The parent call's own AI use is described under "Relay voice app".
 
 To turn AI mode on: `cp .env.example .env`, put real keys in, and run `docker compose up`. If you host a public link with keys set, visitors spend your API credit; the app has no rate limiting.
 
@@ -113,3 +113,29 @@ cd backend && ../.venv/bin/python -m pytest
 The hackathon asks teams to direct the build by voice with **Wispr Flow**.
 
 <!-- TEAM: before submitting, replace this comment with how you actually used Wispr Flow (which instructions you dictated, a screenshot or two). -->
+
+## Relay voice app
+
+The voice app opens at `/` and `/relay` (`/relay?reset=1` restores the sample data). The older screens are at `/classic`.
+
+- **Teacher** (`/teach/sharma` science, `/teach/verma` maths): starts empty and shows only what is asked for. Saying what
+  was taught saves the note and shows an in-app notification; then the class, weakest children, practice homework
+  (sent only on "भेज दो"), or "close the app".
+- **Parent** (`/call/riya`): a short opening (homework is ready, 30–40 minutes), then any question. Answers are kind and
+  general, from saved facts. Open talk about home is written by Sarvam; the child's name is replaced in those requests.
+- **Child** (`/learn/riya`): ten questions, science then maths. A child can stop the teacher at any time to ask. The
+  teacher explains with an example, asks if there is another doubt, and returns to the same question. "Explain this"
+  uses a written example; other questions are answered live by Sarvam and can be wrong. Mentions of harm get a fixed
+  reply pointing to a trusted adult and Childline 1098.
+
+Every spoken sentence goes to one agent, which chooses one action; see [`docs/architecture.md`](docs/architecture.md).
+Interrupting while Relay speaks: the mic button, or a stop word such as "रुको", "stop", "बस" or "सर".
+
+**Last week's records and classmates are seeded sample data.** What a child does today is saved and shown to the teacher,
+including a flag when the child mentions harm. Notifications and homework stay inside this app.
+
+`?demo=1` adds tap choices, the reason for each slide, "next day" and a labelled sample class.
+
+Limits: browser speech recognition with keyword matching; one fixed lesson per subject that does not yet change with the teacher's
+recording; no book fallback; calls do not ring a phone; not yet tried with children.
+

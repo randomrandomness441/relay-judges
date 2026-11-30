@@ -3,8 +3,10 @@ from sqlmodel import Session, select
 
 from .. import models as M
 from ..engines import call as call_engine
+from ..engines import chooser
 from ..engines import homework as hw_engine
 from ..engines import run as run_engine
+from ..engines import slides
 from ..engines.curriculum import Curriculum
 from ..errors import conflict
 from ..providers import llm
@@ -66,15 +68,17 @@ def _due_levels(s, cur, student_id: str, include_all: bool) -> dict[str, int]:
 
 
 def _start_run(s, cur, student, row, ctx) -> dict:
+    # The guided demo keeps the fixed ladder so its numbers repeat; children get the scored chooser.
+    engine = run_engine if llm.scripted() else chooser
     new_first = ctx["new"] + ctx["carried"]
     if row.concept_levels:
         levels = {c: row.concept_levels[c] for c in new_first if c in row.concept_levels}
-        return run_engine.start(cur, levels, _due_levels(s, cur, student.id, False))
+        return engine.start(cur, levels, _due_levels(s, cur, student.id, False))
     # No call tonight: start from what the child showed before.
     known = _due_levels(s, cur, student.id, True)
     levels = {c: known.get(c, 1) for c in ctx["new"] if c in cur.bank}
     due = _due_levels(s, cur, student.id, False)
-    return run_engine.start(cur, levels, due if levels or due else known)
+    return engine.start(cur, levels, due if levels or due else known)
 
 
 def start_session(s: Session, cur: Curriculum, student_id: str) -> dict:
@@ -198,7 +202,8 @@ def run_answer(s: Session, cur: Curriculum, day_id: int, said: str) -> dict:
     if question is None:
         raise conflict("The run is finished.")
     item = cur.bank[question["concept_id"]]["run"][f"r{question['rung']}"]
-    state = run_engine.answer(cur, before, said, llm.judge_run(item, said))
+    engine = chooser if before.get("chooser") == "scored" else run_engine
+    state = engine.answer(cur, before, said, llm.judge_run(item, said))
     last = state["last"]
     tries = before["results"][question["concept_id"]]["misses"] + 1
     s.add(M.Attempt(student_day_id=row.id, leg="run", item_ref=question["concept_id"], rung=question["rung"], answer=said,
@@ -253,7 +258,8 @@ def view(s: Session, cur: Curriculum, student_id: str) -> dict:
     ctx, row = context(s, cur, student), _row(s, student_id)
     out = {"first_name": student.name.split()[0], "section": student.section_id, "mode": ctx["mode"],
            "state": row.state if row else "not_started", "day_id": row.id if row else None,
-           "paused": bool(row and row.paused_at), "call": None, "homework": None, "run": None, "result": None}
+           "paused": bool(row and row.paused_at), "call": None, "homework": None, "run": None, "result": None,
+           "slide": None}
     if row is None:
         return out
     if call := row.progress.get("call"):
@@ -279,10 +285,23 @@ def view(s: Session, cur: Curriculum, student_id: str) -> dict:
         out["run"] = {"question": question, "asked": run["asked"], "max": run_engine.MAX_QUESTIONS,
                       "batons": sum(r["height"] for r in run["results"].values()),
                       "label": cur.label(question["concept_id"]) if question else None, "last": last,
+                      "pick": run.get("pick"),
                       "sample": run_engine.sample_answer(cur, run, student.persona)}
         if row.state == "done":
             summary = run_engine.summary(cur, run)
             out["result"] = {**summary, "streak": common.student_streak(s, student.id),
                              "percentile": _percentile(s, student, summary["batons"]),
                              "guardian": notify.guardian_of(s, student.id).model_dump()}
+    out["slide"] = _slide(cur, row, out)
     return out
+
+
+def _slide(cur: Curriculum, row: M.StudentDay, out: dict) -> dict | None:
+    if row.state == "leg1" and out["call"]:
+        call = row.progress["call"]
+        return slides.call_slide(cur, {**call, "concepts": out["call"]["concepts"]})
+    if row.state == "leg2" and out["homework"]:
+        return slides.homework_slide(cur, row.progress["hw"])
+    if row.state == "leg3" and out["run"] and out["run"]["question"]:
+        return slides.run_slide(cur, row.progress["run"], out["run"]["question"], run_engine.MAX_QUESTIONS)
+    return None

@@ -38,6 +38,10 @@ def keyless():
         _scripted.reset(token)
 
 
+def scripted() -> bool:
+    return _scripted.get()
+
+
 def ai_mode() -> bool:
     return bool(config.env("ANTHROPIC_API_KEY"))
 
